@@ -12,12 +12,14 @@
 	import Heart from '@lucide/svelte/icons/heart';
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
+	import Award from '@lucide/svelte/icons/award';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import X from '@lucide/svelte/icons/x';
 	import { formatWhen } from '#lib/format/date.ts';
 	import type { ContentType, ProviderMeta, UnfurlStatus } from '#lib/types/domain.ts';
 	import { resourceFacts } from '#lib/format/kunye.ts';
 	import type { FeedShareItem } from '#lib/types/feed.ts';
+	import type { CuratorPickSummary } from '#lib/types/picks.ts';
 
 	interface PeekShareItem {
 		id: string;
@@ -67,6 +69,7 @@
 		};
 		originalShareDeleted: boolean;
 		aiSummary?: string | null;
+		curatorPick?: CuratorPickSummary | null;
 		shares: PeekShareItem[];
 		comments: PeekCommentItem[];
 	}
@@ -312,6 +315,24 @@
 
 				{#if resource.description}
 					<p class="text-[14px] leading-relaxed text-muted-foreground">{resource.description}</p>
+				{/if}
+
+				{#if detail?.curatorPick}
+					<!-- The curator's note, read-only here (docs/designs/izgah-curator-picks.md §2.4). -->
+					<div class="peek-curator-pick grid gap-1.5 rounded-lg border border-hairline p-3">
+						<span class="inline-flex items-center gap-1.5 text-[12px] font-medium">
+							<Award class="size-3.5 text-primary" aria-hidden="true" />
+							{t('picks.badge')}
+						</span>
+						{#if detail.curatorPick.note}
+							<p class="text-[13.5px] leading-relaxed text-pretty italic">
+								{detail.curatorPick.note}
+							</p>
+						{/if}
+						<span class="text-[12px] text-muted-foreground">
+							{t('picks.pickedBy', { name: detail.curatorPick.curator.name })}
+						</span>
+					</div>
 				{/if}
 
 				{#if detail?.aiSummary}

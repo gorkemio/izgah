@@ -18,6 +18,8 @@ import {
 	softDeleteLinkShare
 } from '#lib/server/links/service.ts';
 import { _feedShareActions } from '../../+page.server';
+import { handleRemovePick, handleSetPick } from '#lib/server/picks/form-actions.ts';
+import { getCuratorPickForResource } from '#lib/server/picks/service.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { t } from '#lib/i18n/index.ts';
 
@@ -60,6 +62,7 @@ async function loadVisibleAiSummary(resourceId: string): Promise<string | null> 
 
 export const load: PageServerLoad = async ({ depends, locals, params }) => {
 	depends('app:feed');
+	depends('app:picks');
 
 	if (!locals.user) {
 		redirect(303, '/login');
@@ -74,13 +77,17 @@ export const load: PageServerLoad = async ({ depends, locals, params }) => {
 		error(404, t('resource.notFound'));
 	}
 
-	return {
-		...discussion,
-		aiSummary: await loadVisibleAiSummary(params.id)
-	};
+	const [aiSummary, curatorPick] = await Promise.all([
+		loadVisibleAiSummary(params.id),
+		getCuratorPickForResource(params.id)
+	]);
+
+	return { ...discussion, aiSummary, curatorPick };
 };
 
 export const actions: Actions = {
+	setPick: (event) => handleSetPick(event, `/resources/${event.params.id}`),
+	removePick: (event) => handleRemovePick(event, `/resources/${event.params.id}`),
 	toggleLike: async ({ request, locals, params }) => {
 		if (!locals.user) {
 			return fail(401, {

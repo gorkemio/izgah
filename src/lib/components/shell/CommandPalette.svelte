@@ -134,6 +134,17 @@
 				}
 			},
 			{
+				id: 'action-picks',
+				group: 'actions',
+				title: t('palette.action.picks'),
+				subtitle: t('palette.action.picksSub'),
+				keywords: 'kurator secimleri seckiler secim curator picks featured',
+				run: () => {
+					closePalette();
+					void goto('/picks');
+				}
+			},
+			{
 				id: 'action-settings',
 				group: 'actions',
 				title: t('palette.action.settings'),

@@ -2,7 +2,7 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { goto, invalidate, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
-	import { tick, untrack } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { DURATION, duration, motionFly } from '#lib/motion/index.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
@@ -45,6 +45,8 @@
 		presetSectionIds?: string[];
 		/** Section scope for the last-visit marker and the new-posts pill; null on the main feed. */
 		sectionId?: string | null;
+		/** Shown above the entries on the first, unfiltered page (the curator picks strip). */
+		lead?: Snippet;
 	}
 
 	let {
@@ -58,7 +60,8 @@
 		emptyAll,
 		paginationLabel,
 		presetSectionIds = [],
-		sectionId = null
+		sectionId = null,
+		lead
 	}: Props = $props();
 
 	const PAGE_SIZE = 25;
@@ -447,6 +450,10 @@
 		newestId={feed.items[0]?.id ?? null}
 		onLoad={loadNewPosts}
 	/>
+
+	{#if lead && firstPageView && !data.activeType}
+		{@render lead()}
+	{/if}
 
 	{#if feed.items.length === 0}
 		<div class="empty-state-box empty-feed">

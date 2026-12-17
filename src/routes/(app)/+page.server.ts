@@ -67,6 +67,8 @@ export interface FeedShareItem {
 		likeCount: number;
 		commentCount: number;
 		likedByViewer: boolean;
+		/** A visible curator pick exists for the resource (izgah-curator-picks.md §2.4). */
+		isCuratorPick?: boolean;
 	};
 	sections: Array<{
 		id: string;
@@ -102,6 +104,12 @@ import {
 	undoAutoSection
 } from '#lib/server/smart-capture/suggestions.ts';
 import { t } from '#lib/i18n/index.ts';
+import {
+	countCuratorPicks,
+	getPickedResourceIds,
+	listCuratorPicks
+} from '#lib/server/picks/service.ts';
+import { PICK_STRIP_SIZE, type CuratorPickStrip } from '#lib/types/picks.ts';
 
 const FEED_PAGE_SIZE = 25;
 
@@ -250,20 +258,22 @@ export async function _loadFeedPage(options: {
 	}
 
 	const uniqueResourceIds = Array.from(new Set(pageRows.map((row) => row.resourceId)));
-	const [likedResourceIds, shareRefMap, suggestionsByShareId] = await Promise.all([
-		getViewerLikedResourceIds(options.viewerUserId, uniqueResourceIds),
-		getResourceShareReferences(uniqueResourceIds),
-		options.viewerUserId && options.viewerRole
-			? listShareSuggestions(
-					pageRows.map((row) => ({
-						id: row.shareId,
-						authorId: row.authorId,
-						sectionCount: sectionsByShareId.get(row.shareId)?.length ?? 0
-					})),
-					{ id: options.viewerUserId, role: options.viewerRole }
-				)
-			: Promise.resolve(new Map<string, FeedShareSuggestion[]>())
-	]);
+	const [likedResourceIds, shareRefMap, pickedResourceIds, suggestionsByShareId] =
+		await Promise.all([
+			getViewerLikedResourceIds(options.viewerUserId, uniqueResourceIds),
+			getResourceShareReferences(uniqueResourceIds),
+			getPickedResourceIds(uniqueResourceIds),
+			options.viewerUserId && options.viewerRole
+				? listShareSuggestions(
+						pageRows.map((row) => ({
+							id: row.shareId,
+							authorId: row.authorId,
+							sectionCount: sectionsByShareId.get(row.shareId)?.length ?? 0
+						})),
+						{ id: options.viewerUserId, role: options.viewerRole }
+					)
+				: Promise.resolve(new Map<string, FeedShareSuggestion[]>())
+		]);
 
 	const items: FeedShareItem[] = pageRows.map((row) => {
 		const ref = shareRefMap.get(row.resourceId);
@@ -312,7 +322,8 @@ export async function _loadFeedPage(options: {
 				thumbnailHeight: row.thumbnailHeight,
 				likeCount: row.likeCount,
 				commentCount: row.commentCount,
-				likedByViewer: likedResourceIds.has(row.resourceId)
+				likedByViewer: likedResourceIds.has(row.resourceId),
+				isCuratorPick: pickedResourceIds.has(row.resourceId)
 			},
 			sections: sectionsByShareId.get(row.shareId) ?? [],
 			attribution,
@@ -728,12 +739,33 @@ async function resolveSuggestion(
 	return { success: true, formType, shareId };
 }
 
-export const load: PageServerLoad = async ({ depends, locals, url }) =>
-	_loadFeedPage({
-		depends,
-		url,
-		viewerUserId: locals.user?.id,
-		viewerRole: locals.user?.role
-	});
+/**
+ * The picks strip above the main feed: only on its first, unfiltered page (izgah-curator-picks.md
+ * §2.4). Section pages share the feed loader but never show the strip.
+ */
+async function loadPickStrip(url: URL): Promise<CuratorPickStrip | null> {
+	if (url.searchParams.has('cursor') || url.searchParams.has('type')) {
+		return null;
+	}
+	const [page, total] = await Promise.all([
+		listCuratorPicks({ limit: PICK_STRIP_SIZE }),
+		countCuratorPicks()
+	]);
+	return { items: page.items, total };
+}
+
+export const load: PageServerLoad = async ({ depends, locals, url }) => {
+	depends('app:picks');
+	const [feed, picks] = await Promise.all([
+		_loadFeedPage({
+			depends,
+			url,
+			viewerUserId: locals.user?.id,
+			viewerRole: locals.user?.role
+		}),
+		loadPickStrip(url)
+	]);
+	return { ...feed, picks };
+};
 
 export const actions: Actions = _feedShareActions;

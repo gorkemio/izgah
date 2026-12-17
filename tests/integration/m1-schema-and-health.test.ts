@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
 	'api_keys',
 	'audit_logs',
 	'canonical_resources',
+	'curator_picks',
 	'enrichment_jobs',
 	'instance_settings',
 	'invite_tokens',

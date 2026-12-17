@@ -26,6 +26,7 @@ browser / extension ──HTTPS──▶ reverse proxy ──▶ SvelteKit app (
 - **users**, **sessions**, **accounts**, **api_keys**, **invite_tokens** (invites and password resets; no e-mail is sent).
 - **unfurl_jobs** — the preview queue.
 - **site_icons** — one stored icon per domain, refreshed at most every 30 days; **users.avatar_asset_key** points at a member's profile photo.
+- **curator_picks** — an admin's pick of a canonical resource with an optional note ([izgah-curator-picks.md](./docs/designs/izgah-curator-picks.md)).
 - **enrichment_jobs**, **resource_enrichments**, **instance_settings** — smart capture: page text, optional AI summaries and section suggestions, and the encrypted provider settings.
 
 ## Link previews

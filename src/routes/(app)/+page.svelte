@@ -3,6 +3,7 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import FeedView from '#lib/components/feed/FeedView.svelte';
+	import PicksStrip from '#lib/components/picks/PicksStrip.svelte';
 	import type { FeedSnapshot } from '#lib/types/feed.ts';
 	import type { PageData } from './$types';
 
@@ -38,7 +39,13 @@
 		emptyFilteredReset={t('feed.emptyFilteredReset')}
 		emptyAll={t('feed.emptyAll')}
 		paginationLabel={t('feed.pagination')}
-	/>
+	>
+		{#snippet lead()}
+			{#if data.picks}
+				<PicksStrip picks={data.picks} isAdmin={data.user.role === 'admin'} />
+			{/if}
+		{/snippet}
+	</FeedView>
 </div>
 
 <style>

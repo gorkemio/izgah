@@ -21,7 +21,10 @@ export const ADMIN_AUDIT_ACTIONS = [
 	'admin.ai_backfill_started',
 	'admin.ai_data_purged',
 	'admin.ai_jobs_retried',
-	'admin.user_avatar_removed'
+	'admin.user_avatar_removed',
+	'admin.curator_pick_set',
+	'admin.curator_pick_note_updated',
+	'admin.curator_pick_removed'
 ] as const;
 
 export const KNOWN_SYSTEM_AUDIT_ACTIONS = [

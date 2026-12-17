@@ -25,6 +25,7 @@
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import ShareSuggestions from './ShareSuggestions.svelte';
+	import CuratorBadge from '#lib/components/picks/CuratorBadge.svelte';
 
 	interface Props {
 		item: PostItem;
@@ -362,6 +363,9 @@
 					</a>
 				</span>
 			</p>
+			{#if item.resource.isCuratorPick && !compact}
+				<CuratorBadge resourceId={item.resource.id} title={cardLabel} />
+			{/if}
 			{#if unseen}
 				<span
 					class="unseen-pill inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-primary"
@@ -408,6 +412,16 @@
 								>
 									{t('share.copyShort')}
 								</button>
+								{#if isAdmin}
+									<a
+										href="/resources/{item.resource.id}?pick=1#curator-pick"
+										class="card-menu-item"
+										data-sveltekit-noscroll={false}
+										onclick={() => close()}
+									>
+										{item.resource.isCuratorPick ? t('picks.menuEdit') : t('picks.menuPick')}
+									</a>
+								{/if}
 								{#if canManage}
 									<button
 										type="button"
