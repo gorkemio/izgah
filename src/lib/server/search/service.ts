@@ -17,6 +17,7 @@ import {
 	type UnfurlStatus
 } from '#lib/server/db/schema.ts';
 import { getViewerLikedResourceIds } from '#lib/server/interactions/service.ts';
+import { getPickedResourceIds } from '#lib/server/picks/service.ts';
 import { getResourceShareReferences } from '#lib/server/links/service.ts';
 
 export const DEFAULT_SEARCH_LIMIT = 25;
@@ -93,6 +94,8 @@ export interface SearchShareItem {
 		likeCount: number;
 		commentCount: number;
 		likedByViewer: boolean;
+		/** A visible curator pick exists for the resource (izgah-curator-picks.md §2.4). */
+		isCuratorPick?: boolean;
 	};
 	sections: Array<{
 		id: string;
@@ -455,9 +458,10 @@ export async function searchResources(input: {
 		}
 	}
 
-	const [likedSet, shareRefMap] = await Promise.all([
+	const [likedSet, shareRefMap, pickedSet] = await Promise.all([
 		getViewerLikedResourceIds(input.userId, orderedResourceIds),
-		getResourceShareReferences(orderedResourceIds)
+		getResourceShareReferences(orderedResourceIds),
+		getPickedResourceIds(orderedResourceIds)
 	]);
 
 	const items: SearchShareItem[] = chosenShares.map((row) => {
@@ -507,7 +511,8 @@ export async function searchResources(input: {
 				thumbnailHeight: row.thumbnailHeight,
 				likeCount: row.likeCount,
 				commentCount: row.commentCount,
-				likedByViewer: likedSet.has(row.resourceId)
+				likedByViewer: likedSet.has(row.resourceId),
+				isCuratorPick: pickedSet.has(row.resourceId)
 			},
 			sections: sectionsByShareId.get(row.shareId) ?? [],
 			attribution

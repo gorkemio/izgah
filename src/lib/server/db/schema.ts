@@ -602,3 +602,34 @@ export const aiUsageDaily = pgTable(
 	},
 	(table) => [primaryKey({ columns: [table.day, table.provider, table.model] })]
 );
+
+/**
+ * Curator picks (docs/designs/izgah-curator-picks.md §2): admins surface a canonical resource with
+ * an optional note. One pick per resource; a pick is listed only while the resource has an active
+ * share.
+ */
+export const curatorPicks = pgTable(
+	'curator_picks',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		resourceId: text('resource_id')
+			.notNull()
+			.references(() => canonicalResources.id, { onDelete: 'cascade' }),
+		curatorId: text('curator_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		note: text('note'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(table) => [
+		check(
+			'curator_picks_note_length_chk',
+			sql`${table.note} IS NULL OR (char_length(${table.note}) >= 1 AND char_length(${table.note}) <= 280)`
+		),
+		uniqueIndex('curator_picks_resource_uidx').on(table.resourceId),
+		index('curator_picks_recent_idx').on(table.createdAt.desc(), table.id.desc())
+	]
+);

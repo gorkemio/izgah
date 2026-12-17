@@ -10,6 +10,7 @@
 	import { instanceName } from '#lib/instance.ts';
 	import { page } from '$app/state';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Award from '@lucide/svelte/icons/award';
 	import Hash from '@lucide/svelte/icons/hash';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import KeyRound from '@lucide/svelte/icons/key-round';
@@ -181,6 +182,10 @@
 				<Inbox class="size-[15px] shrink-0" aria-hidden="true" />
 				<span>{t('nav.feed')}</span>
 			</a>
+			<a href="/picks" class={navItem} aria-current={pathname === '/picks' ? 'page' : undefined}>
+				<Award class="size-[15px] shrink-0" aria-hidden="true" />
+				<span>{t('nav.picks')}</span>
+			</a>
 
 			<p class="mt-4 mb-1 px-2.5 text-[11px] font-medium text-muted-foreground" aria-hidden="true">
 				{t('nav.sections')}
@@ -222,6 +227,16 @@
 				</a>
 			{/if}
 		</nav>
+
+		<!-- Picks: in the rail above; below 768px an icon link beside the bell (the tab bar is full). -->
+		<a
+			href="/picks"
+			class="mobile-picks grid size-9 place-items-center rounded-lg text-muted-foreground no-underline transition-colors hover:bg-sidebar-accent/70 hover:text-foreground aria-[current=page]:text-foreground max-md:ml-auto md:hidden pointer-coarse:size-11"
+			aria-label={t('page.picks')}
+			aria-current={pathname === '/picks' ? 'page' : undefined}
+		>
+			<Award class="size-[18px]" aria-hidden="true" />
+		</a>
 
 		<!-- Notifications: a rail row on wide screens, an icon button in the mobile top bar -->
 		<div class="rail-bell md:order-none md:mt-1">

@@ -62,6 +62,7 @@ export async function resetTestDb(): Promise<void> {
 			public.resource_enrichments,
 			public.enrichment_jobs,
 			public.instance_settings,
+			public.curator_picks,
 			public.notifications,
 			public.resource_comments,
 			public.resource_likes,

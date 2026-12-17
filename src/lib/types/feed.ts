@@ -50,6 +50,8 @@ export interface FeedShareItem {
 		likeCount: number;
 		commentCount: number;
 		likedByViewer?: boolean;
+		/** A visible curator pick exists for the resource (izgah-curator-picks.md §2.4). */
+		isCuratorPick?: boolean;
 	};
 	sections: Array<{
 		id: string;

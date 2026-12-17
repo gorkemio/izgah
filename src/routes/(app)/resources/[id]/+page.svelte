@@ -8,6 +8,7 @@
 	import { untrack } from 'svelte';
 	import PostCard from '#lib/components/feed/PostCard.svelte';
 	import ResourceHero from '#lib/components/resource/ResourceHero.svelte';
+	import CuratorPickPanel from '#lib/components/picks/CuratorPickPanel.svelte';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
@@ -649,6 +650,12 @@
 		class="resource-side grid min-w-0 content-start gap-6 lg:sticky lg:top-[calc(var(--sticky-top)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top)-2rem)] lg:overflow-y-auto lg:overscroll-contain"
 		aria-label={t('resource.side')}
 	>
+		<CuratorPickPanel
+			resourceId={data.resource.id}
+			pick={data.curatorPick}
+			isAdmin={data.user.role === 'admin'}
+		/>
+
 		<section aria-labelledby="resource-shares-heading" class="grid gap-3">
 			<header class="flex items-center gap-2 px-1">
 				<h2 id="resource-shares-heading" class="text-[13px] font-semibold">

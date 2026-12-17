@@ -29,6 +29,13 @@
 			"when": 1795736516301,
 			"tag": "0003_ui_v5_icons_avatars",
 			"breakpoints": true
+		},
+		{
+			"idx": 4,
+			"version": "7",
+			"when": 1797548877482,
+			"tag": "0004_curator_picks",
+			"breakpoints": true
 		}
 	]
 }
