@@ -179,7 +179,7 @@ Tokens: `--ease-out: cubic-bezier(.23, 1, .32, 1)`, `--ease-move: cubic-bezier(.
 
 ## 9. Server additions
 
-*   **Migration `0005`:** `media_assets` gains `placeholder`, `accent_hue`, `accent_chroma`, `lqip` and `variant_widths`; `site_icons` gains `accent_hue`, `accent_chroma` and `native_px`; `sections` gains `tone` (1–8, null = derived from the id) and `icon` (an allow-listed key, null = tone dot); CHECK constraints for every range.
+*   **Migration `0005`:** `media_assets` gains `placeholder`, `accent_hue`, `accent_chroma`, `lqip` and `variant_widths`; `site_icons` is unchanged, because an icon's colour and stored size (at most 64 px, so ≥ 32 px means the site served at least that) come from its own `media_assets` row; `sections` gains `tone` (1–8, null = derived from the id) and `icon` (an allow-listed key, null = tone dot); CHECK constraints for every range.
 *   **Writer:** colour after encoding, the micro placeholder for cover-class images, width variants, letterbox trimming, the SVG loader blocked. Orphan cleanup and restore know the variants.
 *   **Metadata:** `og:image:alt` (used as alt text), `theme-color`, published time and author, video duration (Open Graph and JSON-LD), the GitHub owner avatar (stored as a 64 px asset) and up to four topics. Icon discovery adds manifest icons (`purpose: any`) and reads the root page of API-handled domains at most every 30 days. Every fetch goes through `safe-fetch.ts`.
 *   **Backfill:** a resumable, idempotent `media:backfill` CLI command that works from files on disk; an admin action to re-unfurl for the new metadata, with its own audit action.
@@ -231,6 +231,7 @@ Defect fixes may ship as their own small change; M3 ships on its own because it 
 ## 15. Decision log
 
 *   **2026-12-21 (M0):** content-led richness with the v5 bans kept; one adaptive stream; full media pipeline; automatic, customisable section tones and icons; app first. Glass rail replaced by a solid, dimmer rail.
+*   **2026-12-21 (M3, first part):** no icon columns on `site_icons` (see §9). `@material/material-color-utilities` stays on 0.3.x because 0.4.0 cannot be loaded by Node. The LQIP check uses `starts_with` because drizzle-kit splits SQL at a semicolon. Article authors now appear in the künye line of newly unfurled pages. Still to come in M3: letterbox trimming, `theme-color`, the GitHub owner avatar, manifest icons and the admin re-unfurl action.
 *   **Open for the M1 lab:** card variants (current, v6-A, v6-B); cover tile motif (monogram, large icon, pattern); tint strength (0, 4, 8 %); neutral temperature (current cool, warmer); the reading-pane breakpoint; shadow and edge strength; the glass header.
 
 ## 16. Research summary
