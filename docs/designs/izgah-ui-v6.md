@@ -1,0 +1,259 @@
+# Izgah UI v6 — "Çini"
+
+*   **Author:** Gorkem Inanc Ozdemir
+*   **Status:** Proposed (2026-12-21, milestone M0). The direction and the four decisions below were approved by the maintainer on 2026-12-21; the choices left to the visual lab (§15) are still open. Amends [izgah-ui-v5.md](./izgah-ui-v5.md) (§13); everything v5 says that this document does not change still applies.
+*   **Date:** 2026-12-21
+
+--------------------------------------------------------------------------------
+
+## Overview
+
+*Çini* is the glazed tile of Turkish craft: each piece carries its own colour, set into a calm wall. In v6 each link is such a tile: it shows its own image, or a carefully made cover, and its own colour. The interface around it stays the quiet, neutral v5 system.
+
+v6 keeps everything v5 built underneath: the single token source, Geist, the jade accent, the effect levels, server rendering with form actions, the enforced CSP, English and Turkish parity and the E2E hooks. What changes is how much of each link the interface shows, and the finish of every surface, motion and state.
+
+## The problem
+
+v5 fixed the "unfinished" reading of v4, but the feed is still a column of text. A walkthrough of the running app and a code audit on 2026-12-21 found:
+
+*   **Images are tiny or missing.** Stored previews are up to 1200×630, but the feed shows them as a 96–112 px side thumbnail (`src/lib/components/feed/LinkAttachment.svelte:150`). Links without a preview have no visual anchor at all, and YouTube, X and GitHub only ever try `/favicon.ico`, so most entries show a letter tile.
+*   **Identity is text only.** Every section shows the same grey `#`; nothing distinguishes one link from another at a glance.
+*   **Wide screens are half empty.** The reading pane that v5 §4 opens by default on the first entry was never built that way.
+*   **Surfaces are flat.** One of the four glass surfaces v5 allows is used; the sticky day header is opaque; no surface has a lit edge; images have no inner outline.
+*   **Overlays snap.** No dialog, popover or toast has entry or exit motion; the navigation trail (v5 §3.7) and the sliding tab indicators are missing.
+*   **The system drifted.** Four primary-button implementations (the code uses a jade fill where v5 asks for ink), three tab patterns, three empty states, dialogs at 12 px radius instead of 16, uppercase labels the v5 bans forbid, a type scale that no longer matches v5 §3.2.
+*   **Data goes unused.** The command palette receives site icons, thumbnails and avatars it never draws; notifications have no faces; admin metrics are tables.
+
+The research behind this document (link libraries, 2025–26 craft sources, platform support) is summarised in §16 and kept in full in the maintainer's local research notes.
+
+## Decisions (2026-12-21)
+
+| Topic | Decision |
+| :--- | :--- |
+| How far "visual feast" goes | **Richness comes from content.** Large covers, colour derived from each link's image and site icon, generated cover tiles, glass on the navigation layer, layered light and meaningful motion. The v5 bans stay (decorative gradients, glow, shimmer); no image-derived blurred backdrops either. |
+| Feed layout | **One adaptive stream.** Each card takes its form from its content (wide cover, side thumbnail, cover tile; special cards for video, repositories and social posts). No view switcher, no masonry feed. Sections and Picks get gallery and editorial layouts. |
+| Server data | **Full media pipeline.** A migration with colour and placeholder data per image and icon, width variants with `srcset`, richer unfurl metadata, and a backfill from files already on disk (§9). |
+| Section identity | **Automatic and customisable.** Each section gets a tone derived from its id (one of the eight tested avatar tones); an admin can change the tone and pick an icon from a curated Lucide set. No emoji. This closes the v5 §17 question. |
+| Scope | The app first; the browser extensions and izgah.com in the last milestone (§14). |
+
+## Principles
+
+1.  **Content is the colour.** The interface is neutral; each link brings its own light: its image, its icon's colour, its generated cover. Jade stays for interaction and selection only.
+2.  **Images at the size they deserve.** A good image becomes a wide cover, a small or square one stays at the side, a link without an image gets a designed cover tile. A poor image is never enlarged.
+3.  **One light source.** Layered shadows tinted to the surface, a lit top edge in dark mode, hairlines. Glass only on the navigation layer.
+4.  **Motion by frequency.** Frequent actions (⌘K, j/k, filters) are instant; occasional ones (like, menu) are short; rare ones (a pick, your own new share) may delight. Motion starts at its trigger, can be interrupted, and exits faster than it enters.
+5.  **Use the canvas.** Three panes on wide screens, with the reading pane open by default.
+6.  **Craft in every detail.** Concentric radii, trimmed text boxes, tabular numbers, P3 jade; empty, loading and error states are designed too.
+7.  **One system.** One button, one segmented control, one empty state, one media frame, one site icon.
+8.  **The bans hold.** No decorative gradients, glow, shimmer, lifting cards, uppercase micro-labels, emoji as icons or illustrations.
+
+## 1. Content colour
+
+*   **Extraction (server, at ingest).** For every stored image and site icon: a placeholder colour (the mean, from `sharp().stats()`) and an accent (Material Color Utilities `QuantizerCelebi` + `Score` over 64 px pixels, transparent pixels skipped, with a sentinel instead of the library's Google-blue fallback).
+*   **Clamping.** The accent is stored as OKLCH hue (0–359) and chroma. Chroma below 0.03 counts as neutral (no accent); chroma is capped at 0.14 and at the sRGB limit for that hue at lightness 0.50 and 0.80.
+*   **Where it goes.** Only inside the link: the link card's surface takes a light tint (4–8 %, chosen in the lab, §15) and a tinted border; covers sit on the placeholder colour; cover tiles use the tone as their ground. Text stays on token colours. Interactive controls keep jade.
+*   **Delivery.** Per-item values reach the DOM as inline custom properties (`--h`, `--c`, `--ph`), which the CSP already allows; the theme sets the lightness. Example: `--link-accent: oklch(var(--accent-l) var(--c) var(--h))`, mixed into the surface with `color-mix()`.
+*   **Accessibility.** Colour is never the only signal of type. Under high contrast, forced colours and the Reduced effect level, tints fall back to neutral surfaces. A unit test sweeps all 360 hues at the maximum tint in both themes: text and secondary text ≥ 4.5:1, accent marks ≥ 3:1.
+
+## 2. Media and covers
+
+### 2.1 The cover decision
+
+Masters are never upscaled, so the stored size is the original size up to 1200×630. `src/lib/feed/media-kind.ts` decides:
+
+| Condition | Kind | Shown as |
+| :--- | :--- | :--- |
+| GitHub repository | `repo` | Repository card (GitHub's own image repeats the title) |
+| Video with an image ≥ 320 px after trimming letterbox bars | `video` | 16:9 cover, play mark, duration |
+| Image ≥ 600 px wide, aspect ratio 1.5–2.1 | `cover` | Wide 1.91:1 cover with a blurred micro placeholder |
+| Image 150–600 px, square or logo-like | `thumb` | Side thumbnail; flat images are contained on a tinted ground |
+| No image, or under 150 px, icon ≥ 32 px | `tile-icon` | Cover tile led by the site icon |
+| No image and no usable icon | `tile-monogram` | Cover tile with a monogram |
+
+### 2.2 Cover tiles
+
+Plain HTML and CSS, so the text stays live and nothing is rendered on the server as an image. A flat ground in the site icon's tone (neutral when the icon is monochrome), the site icon at its native size or an integer multiple, or a large monogram; one flat motif chosen deterministically from the domain (lab choice, §15). Same frame and radius as photo covers, `aria-hidden`, never a gradient.
+
+### 2.3 Media frame
+
+`MediaFrame.svelte` owns every image: fixed aspect ratio from stored dimensions, the placeholder colour, the micro placeholder for covers, a −1 px inner outline (an `outline`, so it survives forced colours), a 240 ms fade-in only when the image was not already decoded, and the error fallback. `SiteIcon.svelte` replaces the three icon implementations and falls back to a letter tile in the icon's tone.
+
+### 2.4 Delivery
+
+Width variants (320, 640, 960 below the master) as `<key>.w{n}.webp`, served with `srcset` and `sizes` through an allow-listed `?w=` on the thumbnail route, with ETags.
+
+## 3. Cards
+
+### 3.1 Feed entry
+
+```
+[avatar] Priya Nair · 18:41 · [◆] AI tools                         [⋯]
+Ran the new models on a laptop — surprisingly fast for long PDFs.
+┌────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────────────────────────────────────────┐ │
+│ │                    wide cover (1.91:1)                     │ │
+│ └────────────────────────────────────────────────────────────┘ │
+│ [icon] example.com · Article · 6 min · 12 Dec                   │
+│ The title, up to two lines, balanced                            │
+│ Two lines of description.                                       │
+└────────────────────────────────────────────────────────────────┘
+[♥ 5]   [💬 2]   [↗ Open]   [⧉ Copy]
+```
+
+*   The header row is the same on every card (avatar · member · time · section mark); the body takes its form from the kind (§2.1). The note stays the most readable text.
+*   **Variants:** `cover` (image above the text), `thumb` (image at the side), `tile` (cover tile at the side, or above for picks), and per-type bodies:
+    *   **Repository:** owner avatar, `owner/name`, description, stars, a language dot (a small map of Linguist colours, MIT) and up to four topic chips.
+    *   **Video:** 16:9 poster, play mark, duration chip, channel.
+    *   **Social post:** the post text as a quote with the author.
+    *   **Article:** reading time, author and date in the facts line.
+*   The title is never hidden behind an image.
+*   Hover (fine pointers only): the surface and border step up once; nothing moves. Actions press to `scale(.97)`. Copy turns its icon into a check for 1.5 s instead of showing a toast; the screen-reader announcement stays.
+*   Kept for the E2E contract: `article.share-card#share-{id}`, `.link-attachment`, `img.card-thumbnail`, `.card-thumbnail-frame`, `.card-title-link`.
+
+### 3.2 Day header
+
+Sticky; glass once it is stuck, with a hairline that appears on scroll (progressive enhancement). It shows the date, the number of links and the avatars of that day's sharers (at most three and "+N").
+
+### 3.3 Section mark
+
+`SectionMark.svelte`: a tone dot, or the chosen Lucide icon on a small tone chip. Used in the rail, card chips, `/sections` tiles, the composer and the command palette. Tones are the eight `--avatar-N` tokens, so they are already contrast-tested in every palette.
+
+## 4. Material and light
+
+*   **Shadows:** two or three layers tinted toward the surface hue (ambient plus direct), lower opacity as elevation grows. High contrast keeps no shadows.
+*   **Lit edge:** a new `edge` role (an inset 1 px top highlight) on cards, popovers and the ink button in dark mode; none in high contrast.
+*   **Neutrals:** the current cool neutrals or a slightly warmer set (lab choice, §15).
+*   **Accent depth:** jade in Display P3 where the screen supports it (`@media (color-gamut: p3)`); the hex values stay as the tested base.
+*   **Radii:** v5's 6/8/12/16 scale, applied concentrically (inner radius = outer radius − padding).
+*   **Glass:** the mobile top bar and tab bar, sticky page headers and the command palette. The rail becomes solid and one step dimmer, because nothing scrolls behind it (§13).
+
+## 5. Typography
+
+*   The v5 §3.2 scale becomes Tailwind `--text-*` tokens (12/13/15/18/28/40 px) and replaces arbitrary sizes such as `text-[13px]`.
+*   `text-wrap: balance` on titles, `pretty` on notes and comments (progressive), `tabular-nums` on times and counts, `text-box: trim-both cap alphabetic` on buttons and badges (progressive).
+*   No second family: monospace stays the system stack, for keyboard keys and IDs only.
+
+## 6. Motion
+
+Tokens: `--ease-out: cubic-bezier(.23, 1, .32, 1)`, `--ease-move: cubic-bezier(.77, 0, .175, 1)`, `--ease-drawer: cubic-bezier(.32, .72, 0, 1)`, a `linear()` spring; durations 120 (press), 180 (pop), 240 (pane), 450 ms (sheet). `src/lib/motion/index.ts` exports the same values.
+
+| Moment | Motion | Duration | Reduced |
+| :--- | :--- | :--- | :--- |
+| Press | `scale(.97)` | 120 ms | none |
+| Like | one pop to 1.15, the count rolls | ≤ 300 ms | colour and count |
+| Copy | icon to check through a 2 px blur, back after 1.5 s | 150 ms | icon swap |
+| Menu, popover | from the trigger, .96 → 1 with opacity; exit faster | 180 / 140 ms | opacity ≤ 100 ms |
+| Dialog | .96 → 1 with opacity, backdrop fades | 220 / 180 ms | opacity |
+| Reading pane | 16 px slide with opacity; crossfade when the entry changes | 240 ms | instant |
+| Card to resource page | shared-element transition of cover and title (exists today) | 260 ms | none |
+| Your own new share | drops in from above, brief jade border | 250 ms | appears in place |
+| Image | placeholder colour, then fade-in (only if not cached) | 240 ms | instant |
+| Filter, section | list crossfade, direction-aware | 180 ms | instant |
+| Tab indicator | slides | 200 ms | jumps |
+| Navigation | the trail runs along the top | while loading | static bar |
+| ⌘K, j/k, typing a filter | no motion | — | — |
+
+*   Overlays use `@starting-style` with `transition-behavior: allow-discrete` (native `<dialog>` and `popover`) and Bits UI's `data-starting-style` / `data-ending-style` with `--bits-floating-transform-origin`. Where a browser cannot animate `display` (Firefox), exits simply skip.
+*   View transitions stay same-document, name elements only for the moment of the transition, and carry `types` for forward and back.
+
+## 7. Shell and layout
+
+*   **≥ 1280 px:** rail · feed · reading pane, open on the first entry. Closing it is remembered in a cookie; the pane's space is reserved on the server with the cookie and a media query, and its content loads lazily after hydration, so nothing shifts.
+*   **Rail:** solid, one step dimmer than the page; sections with their `SectionMark`.
+*   **Mobile:** glass top bar with a hairline on scroll; the tab bar becomes a floating glass capsule inside the safe area, with a sliding indicator, hiding on scroll down and returning on scroll up.
+*   **Navigation trail:** a 2 px jade line along the top while a navigation takes longer than 150 ms.
+*   **Toasts:** bottom right from 768 px, above the tab bar on mobile; at most three visible, stacked with depth; an icon per tone; entry and exit motion.
+*   **Command palette:** glass; rows with site icon, type glyph, avatar and pick badge; a preview column (media frame and facts) from 1024 px; recent searches; no opening animation.
+
+## 8. Screens
+
+*   **Resource page and reading pane:** a large media frame (or a title-led cover) in a tinted band; fact chips with type glyphs; Open, Like and Copy; the share history as an avatar timeline on the trail; comment entry and exit motion and a brief highlight for a linked comment. The reading pane reuses a compact `ResourceHero`, so there is one markup, and gains the like button.
+*   **Search:** the scope becomes a segmented control (the two `name="scope"` radios stay), an operator hint, type chips with glyphs, a loading skeleton, a helpful empty state; `mark.hl` stays.
+*   **Sections:** a gallery of tiles, each a 2×2 mosaic of the latest covers or cover tiles, the section mark, the link count, "+N" contributors and the last activity; a header card on the section page.
+*   **Picks:** an editorial issue: the featured pick with a large cover and its note set as a pull quote with the curator's byline, large tabular numbers, admin actions in a row menu.
+*   **Notifications:** avatars (the actor joins the payload), type glyphs, day groups, an unread dot; a sheet on mobile.
+*   **Settings:** appearance options as live theme cards that render a small feed card; one radio and switch implementation; API keys as a table with a create dialog (v5 §5.9).
+*   **Admin:** stat tiles with inline SVG sparklines (no chart library), a daily AI usage chart from the existing `usage[]` series, section bars, formatted audit metadata, row menus (v5 §5.10); the section form gains the tone and icon pickers.
+*   **Sign-in screens:** the sample card uses the real card styles and translated text, with a short entrance (a rare moment).
+*   **Errors:** a large status number on the trail, the request id with a copy check.
+
+## 9. Server additions
+
+*   **Migration `0005`:** `media_assets` gains `placeholder`, `accent_hue`, `accent_chroma`, `lqip` and `variant_widths`; `site_icons` gains `accent_hue`, `accent_chroma` and `native_px`; `sections` gains `tone` (1–8, null = derived from the id) and `icon` (an allow-listed key, null = tone dot); CHECK constraints for every range.
+*   **Writer:** colour after encoding, the micro placeholder for cover-class images, width variants, letterbox trimming, the SVG loader blocked. Orphan cleanup and restore know the variants.
+*   **Metadata:** `og:image:alt` (used as alt text), `theme-color`, published time and author, video duration (Open Graph and JSON-LD), the GitHub owner avatar (stored as a 64 px asset) and up to four topics. Icon discovery adds manifest icons (`purpose: any`) and reads the root page of API-handled domains at most every 30 days. Every fetch goes through `safe-fetch.ts`.
+*   **Backfill:** a resumable, idempotent `media:backfill` CLI command that works from files on disk; an admin action to re-unfurl for the new metadata, with its own audit action.
+*   **One select, one type:** `src/lib/server/feed/select.ts` serves the feed, search, the resource page and picks; `FeedShareItem` lives only in `src/lib/types/feed.ts` and gains `resource.media`, `resource.site` and `resource.readingMinutes` (from the stored text, shown as at most "15+ min").
+
+## 10. Effects and accessibility
+
+Every v6 effect has a reduced form, applied under the Reduced effect level, `prefers-reduced-motion`, high contrast and forced colours (v5 §7): no glass (opaque surfaces), no tints (neutral surfaces), no running animations, fades of at most 100 ms where a change would otherwise go unnoticed. Rings that matter are outlines, not only box shadows, so they survive forced colours. The axe tour gains the reduced-effects pass v5 promised and covers `/picks` and `/sections`.
+
+## 11. Budgets
+
+*   Feed route JavaScript ≤ 177.2 KB gzip and total CSS ≤ 60 KB gzip (v5 §7). Room is made first: only the active locale's message catalogue loads in the browser (about 15 KB), the reading pane, keyboard help and card edit dialogs load on demand, and the unused legacy palettes leave the app CSS.
+*   A new `pnpm size` reads the Vite manifest and fails when a budget is exceeded; it runs at every milestone.
+
+## 12. E2E contract
+
+v5 §14 still holds. In particular: `article.share-card#share-{id}`, `.link-attachment img.card-thumbnail`, `#share-composer-inline`, `#share-composer-dialog`, `#command-palette-dialog`, `#keyboard-help-dialog`, `dialog.side-peek-dialog.is-docked`, native `<dialog>` elements, the two search scope radios, `mark.hl` and the Turkish accessible names. Selectors change only in the same commit as the markup. New scenarios: the default-open reading pane, a cover tile for a link without an image, the mobile tab bar, reduced effects (no running animation, no `backdrop-filter`), and an admin giving a section an icon.
+
+## 13. Relation to v5
+
+| v5 | Change in v6 |
+| :--- | :--- |
+| §3.4 Elevation | Shadows tinted to the surface; a lit top edge in dark mode |
+| §3.5 Glass | The rail is solid and one step dimmer (nothing scrolls behind it, and the code already renders it solid); glass stays on the mobile bars, sticky headers and the command palette |
+| §3.6 Faces, icons and images | Replaced by §2 (cover decision, cover tiles, media frame, site icons) |
+| §3.2 Typography | Same scale, now as tokens; the drift in `src/lib/styles/tokens.css` is removed |
+| §4 Toasts | The custom toaster stays (svelte-sonner was rejected in v5 §1.2); §7 describes its finish |
+| §5.1 Feed entry | Replaced by §3.1 |
+| §5.8 Sections | Gallery tiles and the section mark (§8) |
+| §17 Open questions | Section identity decided (Decisions); the team's screen feedback is gathered in the lab (§15) |
+
+## 14. Milestones
+
+| # | Content | Done when |
+| :--- | :--- | :--- |
+| M0 | This document, the research notes, drift fixes in the other documents | The maintainer approves |
+| M1 | Richer demo seed (site icons, avatars, picks, every media kind); the visual lab at `/dev/visual-lab` with side-by-side candidates built from real components | Lab choices recorded in §15 |
+| M2 | Defects, budget room, one component set (button, segmented, empty state, media frame, site icon, dialog finish, toaster, shared table and validation code), tokens, material and type | Checks pass, budgets hold |
+| M3 | The media pipeline (§9) | Integration tests pass; no visible change |
+| M4 | Feed cards, cover tiles, day header, default-open reading pane, picks strip | Checks and screenshots |
+| M5 | Section mark, rail, tab bar, trail, overlays, toasts, command palette, view transitions | Checks and screenshots |
+| M6 | Resource page, reading pane, search, sections, picks, notifications | Checks and screenshots |
+| M7 | Settings, admin, sign-in, errors | Checks and screenshots |
+| M8 | Browser extensions (within their 30 KB budget) and izgah.com, with new screenshots | Extension checks pass |
+| M9 | Size report, screenshot gallery, `ARCHITECTURE.md`, `THIRD_PARTY_NOTICES.md` | Everything in Verification passes |
+
+Defect fixes may ship as their own small change; M3 ships on its own because it changes no visuals; the visual milestones collect on one branch and merge together, as in v5.
+
+## 15. Decision log
+
+*   **2026-12-21 (M0):** content-led richness with the v5 bans kept; one adaptive stream; full media pipeline; automatic, customisable section tones and icons; app first. Glass rail replaced by a solid, dimmer rail.
+*   **Open for the M1 lab:** card variants (current, v6-A, v6-B); cover tile motif (monogram, large icon, pattern); tint strength (0, 4, 8 %); neutral temperature (current cool, warmer); the reading-pane breakpoint; shadow and edge strength; the glass header.
+
+## 16. Research summary
+
+*   **Link libraries and readers** (Reeder, mymind, Cosmos, Raindrop, Karakeep, Readeck, Linkwarden, Readwise Reader): the best ones keep one fixed header and shape the body by content; none of the self-hosted ones combines content-shaped cards, content colour and editorial picks.
+*   **Content colour** follows Apple Music's per-artwork colours and Chromium's favicon-tinted tiles; placeholders follow Mux's micro-image approach; cover tiles follow the "plain beats cheesy" lesson of generative book covers.
+*   **Craft** follows Apple's navigation-only glass, Linear's 2026 refresh (dimmer sidebar, softer borders, no coloured icon backgrounds), Vercel's layered shadows and concentric radii, and frequency-based motion.
+*   **Platform** (December 2026: Chrome 158–159, Firefox 161–162, Safari 26–27.3): oklch, `color-mix()`, `light-dark()` and container queries are core; view transitions, scroll-driven animations, `@starting-style` and `text-box` are progressive enhancements.
+
+## Verification
+
+*   At every milestone: `pnpm lint`, `pnpm check`, `pnpm test`, `pnpm test:e2e`, `pnpm size`; `pnpm test:docker` when global styles, fonts, `vite.config.ts`, `app.html` or `hooks.server.ts` change (inline styles and `data:` placeholders under the CSP).
+*   New unit tests: the hue sweep (§1), the cover decision, placeholder generation, metadata parsing from fixtures, section tone and icon validation.
+*   The m15 colour comparison expects `rgb()` values; it emulates sRGB or converts before comparing, because the P3 block changes the computed value on wide-gamut screens.
+*   A local screenshot kit renders every screen in light, dark, high contrast and reduced effects at 1440, 1024 and 390 px; the gallery is reviewed with the maintainer at each milestone.
+*   By hand: a keyboard-only tour; the last two versions of Chrome, Firefox and Safari; iOS safe areas and toolbar tinting; every screen checked against the generated-UI tells and the craft signals in §16.
+
+## Risks
+
+*   **Taste (a third rejection).** The bans hold, richness comes from content, and choices are made from side-by-side candidates built from real components.
+*   **Budgets.** Room is made before anything is added, and measured at every milestone.
+*   **Poor preview images.** The cover decision, letterbox trimming and contained thumbnails on a tint.
+*   **Colour clashes and contrast.** Clamped on the server, text only on light tints, neutral under high contrast and forced colours, a test over every hue.
+*   **Performance.** Width variants, lazy loading, `content-visibility`, no `backdrop-filter` on list items, view-transition names only during a transition.
+*   **Svelte actions.** A December 2026 Svelte release reportedly deprecates actions, which `use:enhance` depends on (unverified). v6 stays on the locked Svelte 5.59; release notes are read before any upgrade.
+*   **Privacy and SSRF.** New fetches (manifests, root pages, owner avatars) go through `safe-fetch.ts` limits.

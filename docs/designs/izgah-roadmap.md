@@ -76,7 +76,7 @@ None of them is a **team feed with one discussion per link**. Izgah is closer to
 
 Kept: one resource per URL, silent resources, `⌘K`, single-key shortcuts, the Safari extension and the audit log.
 
-> **UI v5 note (2026-11-27):** [izgah-ui-v5.md](./izgah-ui-v5.md) reverses the rows above about monogram avatars (they return, with profile photos), about nested cards, pills and shadows (cards, chips and an elevation scale are part of the v5 language), and about a single type family (v5 allows a display face). The single accent rule becomes one brand gradient; the removed accent picker and the "dim" palette stay removed. JavaScript-free flows are no longer kept.
+> **UI v5 note (2026-11-27):** [izgah-ui-v5.md](./izgah-ui-v5.md) reverses the rows above about monogram avatars (they return, with profile photos), about nested cards, pills and shadows (cards, chips and an elevation scale are part of the v5 language), and about a single type family (v5 allows a display face). The single accent rule stays (v5 bans decorative gradients); the removed accent picker and the "dim" palette stay removed. JavaScript-free flows are no longer kept.
 
 ## Changed decisions
 
@@ -99,6 +99,7 @@ Kept: one resource per URL, silent resources, `⌘K`, single-key shortcuts, the 
 | R2 | Künye prototype with realistic data | Maintainer review ([izgah-ui-v4.md](./izgah-ui-v4.md) §9) |
 | R3 | Künye implementation: tokens → shell → register → reading pane → resource and search → settings and admin → sign-in and errors → extension → izgah.com; the removals above | Existing E2E contract green; axe colour-contrast clean |
 | R3b | UI v5 "Fener" ([izgah-ui-v5.md](./izgah-ui-v5.md)): Tailwind CSS v4 and shadcn-svelte, the theme lab, every screen, interactions and motion, site icons, profile photos, undo delete, extensions, izgah.com | E2E contract green as amended by v5 §14; axe clean in light, dark, high contrast and reduced effects |
+| R3c | UI v6 "Çini" ([izgah-ui-v6.md](./izgah-ui-v6.md)): content colour and covers, the media pipeline, adaptive cards, material and motion finish, section identity, every screen, extensions, izgah.com | E2E contract green as amended by v6 §12; axe clean in light, dark, high contrast and reduced effects; budgets hold |
 | R4 | Find and return: page-text snippets, comment search, operators, read later, manual metadata edits, dead-link check | — |
 | R5 | In and out: export, bookmark and chat imports, read API, RSS, webhooks, MCP | — |
 | R6 | Share from anywhere: PWA and share target, iOS Shortcut, `/share`, suggestions in the extension, multi-link paste | — |
