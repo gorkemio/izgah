@@ -338,7 +338,7 @@
 				{#if detail?.aiSummary}
 					<div class="ai-summary grid gap-1.5 rounded-lg border border-hairline bg-muted/50 p-3">
 						<span
-							class="inline-flex items-center gap-1.5 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase"
+							class="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"
 						>
 							<Sparkles class="size-3.5" aria-hidden="true" />
 							{t('resource.aiSummary')}

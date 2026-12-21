@@ -400,7 +400,7 @@
 	const formatTrDateTime = formatWhen;
 
 	const textareaClass =
-		'comment-textarea field-sizing-content min-h-20 leading-relaxed pointer-fine:text-[14px]';
+		'comment-textarea field-sizing-content min-h-20 leading-relaxed supports-[field-sizing:content]:resize-none pointer-fine:text-[14px]';
 </script>
 
 <svelte:head>

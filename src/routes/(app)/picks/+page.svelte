@@ -89,11 +89,11 @@
 			{/if}
 		</div>
 	{:else}
-		<ol class="picks-archive grid gap-3" role="list">
+		<ol class="picks-archive grid grid-cols-[minmax(0,1fr)] gap-3" role="list">
 			{#each data.picks as pick, index (pick.id)}
 				{@const title = pickTitle(pick.resource)}
 				<li
-					class="pick-entry grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
+					class="pick-entry grid min-w-0 gap-3 rounded-xl border bg-card p-4 shadow-sm sm:p-5"
 					aria-labelledby="pick-{pick.id}-title"
 				>
 					<div class="flex gap-4">

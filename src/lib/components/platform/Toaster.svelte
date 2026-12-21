@@ -107,7 +107,7 @@
 	}
 
 	.toast.is-error {
-		background: color-mix(in oklab, var(--destructive) 10%, transparent);
+		background: color-mix(in oklab, var(--destructive) 10%, var(--card));
 		color: var(--destructive);
 		border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
 	}

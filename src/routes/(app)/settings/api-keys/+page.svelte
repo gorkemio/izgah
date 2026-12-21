@@ -764,7 +764,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-		padding: var(--space-3) 0;
+		padding: var(--space-3) var(--space-4);
 		border-block-end: 1px solid var(--border);
 	}
 
