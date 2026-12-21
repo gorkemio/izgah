@@ -228,7 +228,7 @@ Every shadow is a 1 px ring (light alpha in dark, black alpha in light) plus a s
 *   **Rail:** wordmark, search trigger (`⌘K`), "Add a link" (the solid ink primary button), Feed, Notifications with a count, sections with a colour dot and their link count, All sections, Admin; the member's avatar menu at the bottom (profile, appearance, effect level, shortcuts, sign out).
 *   **Command palette (`⌘K`):** shadcn-svelte Command on the existing `GET /api/internal/search/quick` contract, grouped into links (with site icons), sections, actions and recent searches.
 *   **Notifications:** a popover (a sheet on mobile) with avatars, grouped by day, with "Mark all as read".
-*   **Toasts:** svelte-sonner at the bottom right (above the tab bar on mobile), with an action button where one helps ("Undo", "Open").
+*   **Toasts:** the existing `Toaster` (§1.2; svelte-sonner is not used) at the bottom right (above the tab bar on mobile), with an action button where one helps ("Undo", "Open").
 
 ## 5. Screens
 
@@ -474,6 +474,8 @@ Work happens on the `feat/ui-v5` branch; `main` receives v5 in one step after M1
 *   **2026-11-27 (form fields, maintainer request):** every text field, search box, textarea and dropdown shares one style in `src/lib/styles/components.css`, written with zero-specificity `:where()` element selectors so unclassed fields match and utilities can still adjust one field; the shadcn-svelte Input sizes (36 px, 8 px radius, `--input` border, ring on focus, `:user-invalid` errors, a lifted well in dark mode). Fields drawn by their container use `.field-bare`. Dropdowns use the customizable select (`appearance: base-select`, `::picker(select)`, a chevron `::picker-icon`) as a progressive enhancement on fine pointers only, so phones keep their native picker and Firefox keeps the styled native select. On touch screens fields use 16 px text and 44 px height (no iOS zoom on focus); smaller text sizes are limited to `pointer-fine:`. The language choice no longer reloads the page when a radio changes; it has an explicit Apply button (WCAG 3.2.2).
 
 ## 17. Open questions
+
+> Closed by [izgah-ui-v6.md](./izgah-ui-v6.md) (2026-12-21): sections get an automatic tone that an admin can change, plus an optional icon (no emoji); the team's screen feedback is gathered in the v6 visual lab.
 
 *   Which screens and moments the team found amateurish, and which products they consider "premium" references.
 *   Whether sections get a member-chosen colour or emoji (it needs a column; for now the dot colour is derived from the section id).
