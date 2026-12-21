@@ -141,7 +141,7 @@ Tokens: `--ease-out: cubic-bezier(.23, 1, .32, 1)`, `--ease-move: cubic-bezier(.
 | :--- | :--- | :--- | :--- |
 | Press | `scale(.97)` | 120 ms | none |
 | Like | one pop to 1.15, the count rolls | ≤ 300 ms | colour and count |
-| Copy | icon to check through a 2 px blur, back after 1.5 s | 150 ms | icon swap |
+| Copy | icon cross-fades to a check from `scale(.8)`, back after 1.5 s; an error state too | 150 ms | icon swap |
 | Menu, popover | from the trigger, .96 → 1 with opacity; exit faster | 180 / 140 ms | opacity ≤ 100 ms |
 | Dialog | .96 → 1 with opacity, backdrop fades | 220 / 180 ms | opacity |
 | Reading pane | 16 px slide with opacity; crossfade when the entry changes | 240 ms | instant |
@@ -210,6 +210,7 @@ v5 §14 still holds. In particular: `article.share-card#share-{id}`, `.link-atta
 | §5.1 Feed entry | Replaced by §3.1 |
 | §5.8 Sections | Gallery tiles and the section mark (§8) |
 | §17 Open questions | Section identity decided (Decisions); the team's screen feedback is gathered in the lab (§15) |
+| §9 Using 21st.dev | Replaced by §17: licences are read from the upstream repository, adapted code is credited, and the candidates were revised |
 
 ## 14. Milestones
 
@@ -217,7 +218,8 @@ v5 §14 still holds. In particular: `article.share-card#share-{id}`, `.link-atta
 | :--- | :--- | :--- |
 | M0 | This document, the research notes, drift fixes in the other documents | The maintainer approves |
 | M1 | Richer demo seed (site icons, avatars, picks, every media kind); the visual lab at `/dev/visual-lab` with side-by-side candidates built from real components | Lab choices recorded in §15 |
-| M2 | Defects, budget room, one component set (button, segmented, empty state, media frame, site icon, dialog finish, toaster, shared table and validation code), tokens, material and type | Checks pass, budgets hold |
+| M2 | Defects, budget room, one component set (button, segmented, navigation tabs, empty state, media frame, site icon, dialog finish, toaster, shared table and validation code), tokens, material and type | Checks pass, budgets hold |
+| M2b | The interactions in §17.2 that need no lab choice: copy, like, counters, load more, the new-links pill, skeleton timing, keyboard help, ⌘K behaviour, menu motion and the card context menu, the toast stack, the mobile tab bar, tooltip delays | Checks pass, budgets hold |
 | M3 | The media pipeline (§9) | Integration tests pass; no visible change |
 | M4 | Feed cards, cover tiles, day header, default-open reading pane, picks strip | Checks and screenshots |
 | M5 | Section mark, rail, tab bar, trail, overlays, toasts, command palette, view transitions | Checks and screenshots |
@@ -226,13 +228,14 @@ v5 §14 still holds. In particular: `article.share-card#share-{id}`, `.link-atta
 | M8 | Browser extensions (within their 30 KB budget) and izgah.com, with new screenshots | Extension checks pass |
 | M9 | Size report, screenshot gallery, `ARCHITECTURE.md`, `THIRD_PARTY_NOTICES.md` | Everything in Verification passes |
 
-Defect fixes may ship as their own small change; M3 ships on its own because it changes no visuals; the visual milestones collect on one branch and merge together, as in v5.
+Defect fixes may ship as their own small change; M3 ships on its own because it changes no visuals; the visual milestones collect on one branch and merge together, as in v5. Order since 2026-12-21: M2, M2b, M1, the rest of M3, then M4 to M9, so visible gains do not wait for the lab.
 
 ## 15. Decision log
 
 *   **2026-12-21 (M0):** content-led richness with the v5 bans kept; one adaptive stream; full media pipeline; automatic, customisable section tones and icons; app first. Glass rail replaced by a solid, dimmer rail.
 *   **2026-12-21 (M3, first part):** no icon columns on `site_icons` (see §9). `@material/material-color-utilities` stays on 0.3.x because 0.4.0 cannot be loaded by Node. The LQIP check uses `starts_with` because drizzle-kit splits SQL at a semicolon. Article authors now appear in the künye line of newly unfurled pages. Still to come in M3: letterbox trimming, `theme-color`, the GitHub owner avatar, manifest icons and the admin re-unfurl action.
-*   **Open for the M1 lab:** card variants (current, v6-A, v6-B); cover tile motif (monogram, large icon, pattern); tint strength (0, 4, 8 %); neutral temperature (current cool, warmer); the reading-pane breakpoint; shadow and edge strength; the glass header.
+*   **2026-12-21 (21st.dev):** the maintainer's paid 21st.dev plan grants no extra rights. §17 replaces v5 §9 and lists the adopted sources, each MIT or a reference only. `link-preview`, `expandable-tabs`, `spotlight-card`, `shine-border` and `aurora-background` leave the candidate list. M2b, the interaction pack, runs before the lab. Copy loses its blur. The reading pane's resize handle is our own (no `paneforge`) and its width lives in a cookie.
+*   **Open for the M1 lab:** card variants (current, v6-A, v6-B); cover tile motif (monogram, large icon, pattern); tint strength (0, 4, 8 %); neutral temperature (current cool, warmer); the reading-pane breakpoint; shadow and edge strength; the glass header; the interactions marked "lab choice" in §17.2 (gliding tooltip, hover highlight, avatar fan, picks cover preview); the theme switch as a cross-fade or a circular reveal (the reveal animates `clip-path`, which v5 §7 does not allow, so choosing it needs an exception recorded here).
 
 ## 16. Research summary
 
@@ -240,6 +243,69 @@ Defect fixes may ship as their own small change; M3 ships on its own because it 
 *   **Content colour** follows Apple Music's per-artwork colours and Chromium's favicon-tinted tiles; placeholders follow Mux's micro-image approach; cover tiles follow the "plain beats cheesy" lesson of generative book covers.
 *   **Craft** follows Apple's navigation-only glass, Linear's 2026 refresh (dimmer sidebar, softer borders, no coloured icon backgrounds), Vercel's layered shadows and concentric radii, and frequency-based motion.
 *   **Platform** (December 2026: Chrome 158–159, Firefox 161–162, Safari 26–27.3): oklch, `color-mix()`, `light-dark()` and container queries are core; view transitions, scroll-driven animations, `@starting-style` and `text-box` are progressive enhancements.
+
+## 17. Using 21st.dev
+
+Replaces v5 §9. The maintainer's paid 21st.dev plan lifts the download limit and adds AI credits. It grants no rights to any component, and 21st.dev sells none (21st.dev Terms, 20 July 2026). What may be adapted depends only on the component's upstream licence.
+
+### 17.1 Rules
+
+1.  **Find and read only.** The 21st CLI searches the catalogue and reads code (`21st search`, `21st get`). Nothing is installed from it (`21st add`), 21st AI is not used, and 21st.dev's own demo files are not ported: the Terms keep demos and display changes with 21st Labs.
+2.  **Licence from the source.** The licence is read from the upstream repository's LICENSE file or the source file's own licence header, never from the 21st.dev label, which is wrong in both directions. MIT, Apache-2.0 and ISC qualify. MIT with the Commons Clause does not, because AGPL-3.0 §10 forbids the extra restriction.
+3.  **Credit.** An adapted file starts with a comment: `Adapted from <repository>/<path> (<licence>, © <holder>); found via https://21st.dev/<path>`. `THIRD_PARTY_NOTICES.md` lists it under "Adapted components" with the repository, licence and holder, the 21st.dev page (the Terms ask for a link back) and our file.
+4.  **No licence, no code.** Without a licence file or header, a component is a visual and behaviour reference only: no code or class lists are copied, and ours is written from scratch.
+5.  **Never used, even when bought:** Aceternity UI (free and Pro), Magic UI Pro, animate-ui, Skiper UI, shadcnblocks, and every paid tier (Kokonut UI Pro, Caliper UI Pro, the paid parts of shadcnstore and shadcnspace).
+6.  **Adapting.** Animations of `clip-path`, `width`, `height`, `filter: blur` and `stroke-dashoffset` become `transform` and `opacity` (v5 §7). Gradients, glow, blur and particles are dropped (v5 §3.0). Behaviour sits on Bits UI primitives where they exist, text comes from the message catalogues and colour from tokens. Every piece has a reduced form (§10) and fits the budgets (§11).
+
+### 17.2 Adopted sources
+
+Numbers are 21st.dev component ids. Licences were checked on 2026-12-21 and are checked again when a component is adapted. "Reference" means our code is written from scratch.
+
+| Izgah part | Source | Licence | What we take | Milestone |
+| :--- | :--- | :--- | :--- | :--- |
+| `ui/segmented`: feed filter, search scope | 23552 segmented control, ddoemonn/interior | MIT | A second label layer inside the thumb moves the opposite way, so the text under the thumb changes colour crisply; roving tabindex, Home and End | M2 |
+| `ui/nav-tabs`: settings sub-navigation, admin pages | 49942 sliding tabs, xevrion/ui-lab | MIT | A hover pill that appears where the pointer is; an underline whose edges follow two springs (`translateX`, `scaleX`), rendered on the server; links with `aria-current`, not tab roles | M2 |
+| `MediaFrame` | blur-up image, ddoemonn/interior | MIT | The image shows after `img.decode()`; no fade for a cached image; the placeholder is scaled to 1.08 to hide its blurred edge | M2 |
+| Copy | 23529 copy button, ddoemonn/interior | MIT | Copied and error states; an `execCommand` fallback where the Clipboard API is missing (instances served over plain HTTP), through one `copyText()` helper | M2b |
+| Like | 23534 like burst, ddoemonn/interior | MIT | Taps within 400 ms make one request; a request in flight is cancelled; errors roll back; the count's width is reserved. No sparks | M2b |
+| Counters | 51357 number roll, assistant-ui | MIT | Digits roll in CSS only (`@property`, `mod()`), formatted with `Intl`; the server renders the plain value; replaces `AnimatedNumber` | M2b |
+| Load more | 23540 load more, ddoemonn/interior | MIT | Loads 600 px ahead at most three times, then hands back to the button; all four states share one cell, so nothing jumps | M2b |
+| New-links pill | 23546 new items pill, ddoemonn/interior | MIT | Springs in and leaves in 160 ms; the announcement waits 700 ms; rows inserted above keep the scroll position | M2b |
+| Skeletons | 23557 skeleton swap, ddoemonn/interior | MIT | Not shown before 120 ms; once shown, stays at least 380 ms | M2b |
+| Keyboard help | 49922 shortcut sheet, xevrion/ui-lab | MIT | Searchable groups; pressing a listed shortcut lights its row; opens in 150 ms, closes in 100 ms | M2b |
+| ⌘K behaviour | 46702 command menu, uibrik | MIT | Ranking (substring, then word start, then letters in order), recents, scope pills that point to matches in the other scope, nested pages, key sequences, IME-safe input, `aria-live` results | M2b |
+| Menus, card context menu | 23560 context menu, ddoemonn/interior | MIT | Opens from the pointer; typeahead; long press on touch; .96 → 1 in, .98 out. The context menu offers the ⋯ menu's actions | M2b |
+| Toasts | Sonner | MIT | Three visible, stacked with depth; our toaster stays (v5 §1.2) | M2b |
+| Mobile tab bar | 52886 tab bar, xevrion/ui-lab; 23532 hide on scroll, ddoemonn/interior | MIT | A sliding pill, outline-to-filled icons, a .96 press; hides after 14 px down and returns after 10 px up, always visible in the top 24 px, ignores iOS overscroll, holds while a menu is open | M2b |
+| Tooltip and hover-card delays | 35045 hover card, kuratlielia/uiarc | MIT | The first waits 500 ms; within 300 ms of another closing, the next opens in 80 ms with a fade only | M2b |
+| Card states, künye line | 46391 link preview and 46371 card carousel, chatcn | Reference | A skeleton in the final layout; the image fades in only when not cached; a failed preview becomes a plain link; a "·" never starts or ends a wrapped line | M4 |
+| Avatar stack in the day header | 52920 avatar group, GooseUI | MIT | CSS only; "+N" labelled with the hidden names; initials when an image fails | M4 (the fan-out is a lab choice) |
+| Reading pane | 46472 artifact panel, chatcn | Reference | Resizable and remembered in a cookie, so the server renders the width; a 16 px slide in 280 ms, out in 200 ms; a bottom sheet below 768 px. The handle is ours (`role="separator"`, arrow keys) | M4 |
+| One gliding tooltip on the action bar | 50360 tooltip group, xevrion/ui-lab | MIT | The bubble glides between buttons, the label arrives from the direction of travel, quiet after a press or Escape | M4, lab choice |
+| Hover highlight in the rail and menus | 39507 fluid hover highlight, SmoothUI | MIT | The highlight glides within a list, fades in fresh on return and out in 80 ms | M5, lab choice |
+| Cover zoom | 54024 morphing dialog, GooseUI; 39859 lightbox, Kokonut UI (free) | MIT | Native `<dialog>` with a two-way view transition, names set only during it; drag down to dismiss; focus returns | M6 |
+| Share history, notification day groups | 35051 timeline, kuratlielia/uiarc | MIT | Sticky day labels, `<time>` in `APP_TIME_ZONE`, a rail drawn with `scaleY`, arrow keys between rows | M6 |
+| Comments | 26900 comment thread, RMahammad/motiq | MIT | Pending, then sent, or failed with Retry; the key stays when the real id arrives, so focus stays (on `use:enhance`) | M6 |
+| Notifications | 47830 notification center, PrequelUI Animate; 52882 notification bell, xevrion/ui-lab | MIT | All and Unread, day groups, an Undo bar after dismissing; one last-read marker: the badge clears on open, the dots stay until the panel closes | M6 |
+| Picks archive | 28258 hover image list, SmoothUI | MIT | The row's cover follows the pointer; mouse and trackpad only | M6, lab choice |
+| Error pages | 29364 error page, hirael | MIT | Retry and home; collapsible details with the request id, the time and a copy button | M7 |
+| Admin charts | 47840 KPI card, 45564 stat card | Reference | A chart inspected with arrow keys (`role="img"` with instructions); a delta coloured by which direction is good, with an arrow and a word for screen readers | M7 |
+| Theme cards | 554 theme toggle, Campsite | Reference | The System card shows the current OS scheme live | M7 |
+| API keys | 50811 data table, ui.cnippet.dev | MIT | The masked prefix in mono, last use, a row menu | M7 |
+| izgah.com screenshots | 1241 Safari frame, Magic UI | MIT | A pure SVG browser frame | M8 |
+
+### 17.3 Not adopted
+
+*   **`link-preview` (Aceternity):** sends every link to microlink.io from the browser.
+*   **Blur Fade (Magic UI):** animates `filter: blur`; reveal-on-scroll does not suit a feed read every day.
+*   **Morphing Dialog (Motion Primitives):** needs framer-motion; 54024 does the same natively.
+*   **Tweet cards:** fetch from X while the page renders; the social quote is built from unfurled data.
+*   **Count-up tickers:** count from zero whenever a number comes into view.
+*   **Bento grids, editorial heroes, folder cards:** landing-page designs with gradients and lifting cards.
+*   **Particle hearts:** particles are banned.
+*   **`expandable-tabs`:** no tab roles; animates width.
+*   **Circular theme reveal:** animates `clip-path`; the lab shows it beside the default cross-fade (§15).
+*   **Other toasts and drawers:** our toaster and `vaul-svelte` already cover them.
 
 ## Verification
 
