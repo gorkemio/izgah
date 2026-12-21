@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
 	import type { ContentType } from '#lib/server/db/schema.ts';
+	import { Segmented } from '#lib/components/ui/segmented/index.ts';
 
 	/**
-	 * Content-type filter (docs/designs/izgah-ui-v5.md §5.4): a segmented row of links. The links
-	 * keep the `?type=` URLs, so filters stay shareable and work in search.
+	 * Content-type filter (docs/designs/izgah-ui-v5.md §5.4, izgah-ui-v6.md §17.2): a segmented
+	 * row of links. The links keep the `?type=` URLs, so filters stay shareable and work in search.
 	 */
 	interface Props {
 		basePath: string;
@@ -14,32 +15,7 @@
 
 	let { basePath, activeType, preserveParams }: Props = $props();
 
-	// The active pill slides between items (izgah-ui-v5.md §6, "Tabs, toggle groups"); before
-	// hydration and under reduced effects the active link draws its own background instead.
-	let listEl = $state<HTMLUListElement | null>(null);
-	let indicator = $state<{ x: number; width: number } | null>(null);
-
-	function measure() {
-		const active = listEl?.querySelector<HTMLElement>('a[aria-current="page"]');
-		indicator = active ? { x: active.offsetLeft, width: active.offsetWidth } : null;
-	}
-
-	$effect(() => {
-		void activeType;
-		measure();
-	});
-
-	$effect(() => {
-		const el = listEl;
-		if (!el || typeof ResizeObserver === 'undefined') {
-			return;
-		}
-		const observer = new ResizeObserver(measure);
-		observer.observe(el);
-		return () => observer.disconnect();
-	});
-
-	const FILTER_ITEMS: ReadonlyArray<{ param: ContentType | null; label: string }> = [
+	const FILTERS: ReadonlyArray<{ param: ContentType | null; label: string }> = [
 		{ param: null, label: t('filter.all') },
 		{ param: 'article', label: t('contentType.article') },
 		{ param: 'video', label: t('contentType.video') },
@@ -64,47 +40,38 @@
 		const encoded = params.toString();
 		return encoded ? `${basePath}?${encoded}` : basePath;
 	}
+
+	const items = $derived(
+		FILTERS.map((filter) => ({
+			value: filter.param ?? 'all',
+			label: filter.label,
+			href: buildFilterHref(filter.param)
+		}))
+	);
 </script>
 
-<nav
-	class="feed-filter mb-4 flex w-fit max-w-full overflow-x-auto rounded-lg border border-hairline bg-muted p-0.5 text-[12.5px]"
-	aria-label={t('filter.label')}
->
-	<ul role="list" class="relative flex gap-0.5" class:has-indicator={indicator} bind:this={listEl}>
-		{#if indicator}
-			<li
-				aria-hidden="true"
-				class="filter-indicator pointer-events-none absolute inset-y-0 left-0 rounded-md bg-card shadow-sm"
-				style="translate: {indicator.x}px 0; width: {indicator.width}px"
-			></li>
-		{/if}
-		{#each FILTER_ITEMS as item (item.param ?? 'all')}
-			<li>
-				<a
-					href={buildFilterHref(item.param)}
-					aria-current={item.param === activeType ? 'page' : undefined}
-					class="filter-link relative block rounded-md px-2.5 py-1 whitespace-nowrap text-muted-foreground no-underline transition-colors hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-sm pointer-coarse:py-2.5"
-				>
-					{item.label}
-				</a>
-			</li>
-		{/each}
-	</ul>
+<nav class="feed-filter mb-4 max-w-full overflow-x-auto" aria-label={t('filter.label')}>
+	<Segmented {items} value={activeType ?? 'all'} />
 </nav>
 
 <style>
-	.filter-indicator {
-		transition:
-			translate var(--dur-panel) cubic-bezier(0.2, 0.8, 0.2, 1),
-			width var(--dur-panel) cubic-bezier(0.2, 0.8, 0.2, 1);
+	/*
+	 * A size container, so the six equal segments never widen the feed column; they tighten on
+	 * phones (360 px and up fit) and scroll sideways below that.
+	 */
+	.feed-filter {
+		container-type: inline-size;
+		scrollbar-width: none;
+		overscroll-behavior-inline: contain;
 	}
 
-	/* With the sliding pill in place the active link only changes its text. */
-	.has-indicator :global(.filter-link[aria-current='page']) {
-		background: transparent;
+	@container (width < 27rem) {
+		.feed-filter :global(.segmented) {
+			--seg-pad: 0.25rem;
+		}
 	}
 
-	.has-indicator :global(.filter-link[aria-current='page']:not(:focus-visible)) {
-		box-shadow: none;
+	.feed-filter::-webkit-scrollbar {
+		display: none;
 	}
 </style>
