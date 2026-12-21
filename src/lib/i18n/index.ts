@@ -6,16 +6,38 @@
  * - The active locale is resolved per request on the server (AsyncLocalStorage, registered by
  *   `hooks.server.ts`) and read from `<html lang>` in the browser. A locale change always reloads
  *   the page, so client code never needs reactive message lookups.
+ * - Outside the browser (server, CLI, worker, tests) every catalogue loads up front. The browser
+ *   loads only the active one, in the root layout's `load`, before anything renders
+ *   (izgah-ui-v6.md §11), so client code must not call `t()` at module scope either.
  */
 import { formatMessage, type MessageParams } from './format';
 import { BASE_LOCALE, INTL_LOCALE, toLocale, type Locale } from './locales';
-import { en, type MessageKey } from './messages/en';
-import { tr } from './messages/tr';
+import type { MessageKey } from './messages/en';
 
 export * from './locales';
 export type { MessageKey, MessageParams };
 
-const CATALOGS: Record<Locale, Record<MessageKey, string>> = { en, tr };
+type Catalog = Record<MessageKey, string>;
+
+const CATALOGS: Partial<Record<Locale, Catalog>> = {};
+
+const CATALOG_LOADERS: Record<Locale, () => Promise<Catalog>> = {
+	en: () => import('./messages/en').then((module) => module.en),
+	tr: () => import('./messages/tr').then((module) => module.tr)
+};
+
+if (typeof document === 'undefined') {
+	const locales = Object.keys(CATALOG_LOADERS) as Locale[];
+	const catalogs = await Promise.all(locales.map((locale) => CATALOG_LOADERS[locale]()));
+	locales.forEach((locale, index) => {
+		CATALOGS[locale] = catalogs[index];
+	});
+}
+
+/** Loads the active locale's catalogue in the browser; called by the root layout's `load`. */
+export async function loadActiveCatalog(locale: Locale = getLocale()): Promise<void> {
+	CATALOGS[locale] ??= await CATALOG_LOADERS[locale]();
+}
 
 type LocaleResolver = () => Locale | undefined;
 let serverResolver: LocaleResolver | null = null;
@@ -51,7 +73,11 @@ export function intlLocale(locale: Locale = getLocale()): string {
 /** Translates `key` in the active locale (or `options.locale`). */
 export function t(key: MessageKey, params?: MessageParams, options?: { locale?: Locale }): string {
 	const locale = options?.locale ?? getLocale();
-	const template = CATALOGS[locale][key] ?? en[key] ?? key;
+	const catalog = CATALOGS[locale];
+	if (!catalog && import.meta.env.DEV) {
+		throw new Error(`t('${key}') ran before the ${locale} message catalogue loaded`);
+	}
+	const template = catalog?.[key] ?? key;
 	return formatMessage(locale, template, params);
 }
 
