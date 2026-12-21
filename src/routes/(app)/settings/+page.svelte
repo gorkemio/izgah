@@ -3,6 +3,7 @@
 	import { instanceName, pageTitle, sourceUrl } from '#lib/instance.ts';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import { NavTabs } from '#lib/components/ui/nav-tabs/index.ts';
 	import AvatarForm from '#lib/components/member/AvatarForm.svelte';
 	import EffectsForm from '#lib/components/shell/EffectsForm.svelte';
 	import PaletteForm from '#lib/components/shell/PaletteForm.svelte';
@@ -178,9 +179,13 @@
 		</p>
 	</header>
 
-	<nav aria-label={t('settings.nav')} class="settings-subnav">
-		<a href="/settings" aria-current="page">{t('settings.title')}</a>
-		<a href="/settings/api-keys">{t('page.apiKeys')}</a>
+	<nav aria-label={t('settings.nav')}>
+		<NavTabs
+			items={[
+				{ href: '/settings', label: t('settings.title'), current: true },
+				{ href: '/settings/api-keys', label: t('page.apiKeys'), current: false }
+			]}
+		/>
 	</nav>
 
 	<section class="settings-section" aria-labelledby="profile-heading">
@@ -535,50 +540,6 @@
 		color: var(--muted-foreground);
 	}
 
-	/* Page tabs as a segmented control (izgah-ui-v5.md §5.6). */
-	.settings-subnav {
-		display: inline-flex;
-		justify-self: start;
-		flex-wrap: wrap;
-		gap: 2px;
-		padding: 3px;
-		background: var(--muted);
-		border-radius: 10px;
-	}
-
-	.settings-subnav a {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 30px;
-		padding: 0 12px;
-		font: var(--type-ui);
-		color: var(--muted-foreground);
-		text-decoration: none;
-		border-radius: 7px;
-		transition:
-			color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
-	}
-
-	.settings-subnav a:not([aria-current='page']):hover {
-		color: var(--foreground);
-		text-decoration: none;
-	}
-
-	.settings-subnav a[aria-current='page'],
-	.settings-subnav a[aria-current='page']:hover {
-		color: var(--foreground);
-		background: var(--background);
-		box-shadow: var(--elevation-sm);
-		text-decoration: none;
-	}
-
-	@media (pointer: coarse) {
-		.settings-subnav a {
-			min-block-size: 44px;
-		}
-	}
-
 	/* Strict serif boundary: section h2 stays --font-sans (--type-section). */
 	/* Each group is a card with a titled header (izgah-ui-v5.md §5.6). */
 	.settings-section {
@@ -774,14 +735,6 @@
 	@media (min-width: 768px) {
 		.session-panel {
 			display: none;
-		}
-	}
-
-	@media (forced-colors: active) {
-		.settings-subnav a[aria-current='page'],
-		.settings-subnav a[aria-current='page']:hover {
-			border-block-end-color: Highlight;
-			color: Highlight;
 		}
 	}
 </style>

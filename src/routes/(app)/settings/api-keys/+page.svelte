@@ -2,6 +2,7 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { pageTitle, sourceUrl } from '#lib/instance.ts';
 	import { page } from '$app/state';
+	import { NavTabs } from '#lib/components/ui/nav-tabs/index.ts';
 	import { formatWhen } from '#lib/format/date.ts';
 	import { enhance } from '$app/forms';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
@@ -261,9 +262,13 @@
 		</span>
 	</header>
 
-	<nav aria-label={t('settings.nav')} class="settings-subnav">
-		<a href="/settings">{t('settings.title')}</a>
-		<a href="/settings/api-keys" aria-current="page">{t('page.apiKeys')}</a>
+	<nav aria-label={t('settings.nav')}>
+		<NavTabs
+			items={[
+				{ href: '/settings', label: t('settings.title'), current: false },
+				{ href: '/settings/api-keys', label: t('page.apiKeys'), current: true }
+			]}
+		/>
 	</nav>
 
 	{#if form?.createdKey}
@@ -539,50 +544,6 @@
 		font-weight: 400;
 		color: var(--muted-foreground);
 		font-variant-numeric: tabular-nums;
-	}
-
-	/* Page tabs as a segmented control (izgah-ui-v5.md §5.6). */
-	.settings-subnav {
-		display: inline-flex;
-		justify-self: start;
-		flex-wrap: wrap;
-		gap: 2px;
-		padding: 3px;
-		background: var(--muted);
-		border-radius: 10px;
-	}
-
-	.settings-subnav a {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: 30px;
-		padding: 0 12px;
-		font: var(--type-ui);
-		color: var(--muted-foreground);
-		text-decoration: none;
-		border-radius: 7px;
-		transition:
-			color var(--dur-fast) var(--ease),
-			background-color var(--dur-fast) var(--ease);
-	}
-
-	.settings-subnav a:not([aria-current='page']):hover {
-		color: var(--foreground);
-		text-decoration: none;
-	}
-
-	.settings-subnav a[aria-current='page'],
-	.settings-subnav a[aria-current='page']:hover {
-		color: var(--foreground);
-		background: var(--background);
-		box-shadow: var(--elevation-sm);
-		text-decoration: none;
-	}
-
-	@media (pointer: coarse) {
-		.settings-subnav a {
-			min-block-size: 44px;
-		}
 	}
 
 	/* Strict serif boundary: all h2 subheadings stay --font-sans (--type-section). */
@@ -861,12 +822,6 @@
 	}
 
 	@media (forced-colors: active) {
-		.settings-subnav a[aria-current='page'],
-		.settings-subnav a[aria-current='page']:hover {
-			border-block-end-color: Highlight;
-			color: Highlight;
-		}
-
 		.table-card,
 		.secret-box {
 			box-shadow: none;

@@ -8,6 +8,7 @@
 	import type { ContentType } from '#lib/types/domain.ts';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
 	import { Kbd } from '#lib/components/ui/kbd/index.ts';
+	import { Segmented } from '#lib/components/ui/segmented/index.ts';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import SearchIcon from '@lucide/svelte/icons/search';
@@ -166,41 +167,20 @@
 				<!-- The radios keep their shared name after hydration so they stay one group (F15). -->
 				<fieldset class="scope-fieldset m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
 					<legend class="sr-only">{t('search.scope')}</legend>
-					<div class="scope-segmented inline-flex rounded-lg bg-muted p-0.5 text-[13px]">
-						<label
-							class="scope-seg relative inline-flex h-8 cursor-pointer items-center rounded-md px-3 font-medium text-muted-foreground transition-colors has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-coarse:h-11"
-						>
-							<input
-								type="radio"
-								name="scope"
-								value="all"
-								class="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
-								checked={scopeMode === 'all'}
-								onchange={() => {
-									scopeMode = 'all';
-								}}
-							/>
-							<span>{t('search.scopeAll', { name: instanceName() })}</span>
-						</label>
-						<label
-							class="scope-seg relative inline-flex h-8 cursor-pointer items-center rounded-md px-3 font-medium text-muted-foreground transition-colors has-checked:bg-background has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-coarse:h-11"
-						>
-							<input
-								type="radio"
-								name="scope"
-								value="section"
-								class="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
-								checked={scopeMode === 'section'}
-								onchange={() => {
-									scopeMode = 'section';
-									if (!selectedSectionId && data.sections.length > 0) {
-										selectedSectionId = data.sections[0].id;
-									}
-								}}
-							/>
-							<span>{t('search.scopeSection')}</span>
-						</label>
-					</div>
+					<Segmented
+						name="scope"
+						items={[
+							{ value: 'all', label: t('search.scopeAll', { name: instanceName() }) },
+							{ value: 'section', label: t('search.scopeSection') }
+						]}
+						value={scopeMode}
+						onValueChange={(next) => {
+							scopeMode = next === 'section' ? 'section' : 'all';
+							if (scopeMode === 'section' && !selectedSectionId && data.sections.length > 0) {
+								selectedSectionId = data.sections[0].id;
+							}
+						}}
+					/>
 					{#if scopeMode === 'section'}
 						<label for="search-page-section" class="sr-only">
 							{t('search.pickSection')}

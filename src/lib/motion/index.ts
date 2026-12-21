@@ -39,6 +39,25 @@ export const EASE = {
 } as const;
 export { quintOut as easeOut } from 'svelte/easing';
 
+/** ωt at which a critically damped spring released from rest has 2 % of its distance left. */
+const SETTLE_OMEGA_T = 5.834;
+
+/**
+ * Offset from the target and velocity of a critically damped spring (no bounce) `t` seconds after
+ * it started `offset` away with `velocity`, for a spring that settles in `settleMs` from rest.
+ */
+export function criticalSpring(
+	offset: number,
+	velocity: number,
+	settleMs: number,
+	t: number
+): { offset: number; velocity: number } {
+	const omega = SETTLE_OMEGA_T / (settleMs / 1000);
+	const decay = Math.exp(-omega * t);
+	const b = velocity + omega * offset;
+	return { offset: (offset + b * t) * decay, velocity: (velocity - omega * b * t) * decay };
+}
+
 /** Spring settings for `svelte/motion` `Spring` (stiffness and damping between 0 and 1). */
 export const SPRING = {
 	/** Indicators that follow the active item: tabs, toggle groups, the tab bar. */
