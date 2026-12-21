@@ -20,6 +20,7 @@
 		"dev": "vite dev",
 		"build": "vite build && node scripts/build-server-tools.mjs",
 		"preview": "vite preview",
+		"size": "vite build && node scripts/size-report.mjs",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p tsconfig.tsc.json",
 		"lint": "eslint . && prettier --check .",
 		"format": "prettier --write .",

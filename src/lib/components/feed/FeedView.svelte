@@ -12,7 +12,7 @@
 	import ShareComposerDialog, {
 		type ShareComposerInitialState
 	} from '#lib/components/feed/ShareComposerDialog.svelte';
-	import SidePeekDialog from '#lib/components/feed/SidePeekDialog.svelte';
+	import { whenIdle } from '#lib/client/idle.ts';
 	import { FeedState } from '#lib/feed/feed-state.svelte.ts';
 	import { groupByDay } from '#lib/feed/group-by-day.ts';
 	import { dayDetail, dayKey, dayLabel, formatTime } from '#lib/format/date.ts';
@@ -83,6 +83,20 @@
 	let loadMoreFailed = $state(false);
 	let liveAnnouncement = $state('');
 	let peekItem = $state<FeedShareItem | null>(null);
+
+	// The reading pane loads on the first preview or when the browser is idle, so it stays out of
+	// the first page load (izgah-ui-v6.md §11).
+	type PeekModule = typeof import('#lib/components/feed/SidePeekDialog.svelte');
+	let peekModule = $state<Promise<PeekModule> | null>(null);
+	function loadPeek(): void {
+		peekModule ??= import('#lib/components/feed/SidePeekDialog.svelte');
+	}
+	$effect(() => {
+		if (peekItem) {
+			loadPeek();
+		}
+	});
+	$effect(() => whenIdle(loadPeek));
 
 	const effectiveHasMore = $derived(feed.hasMoreOverride ?? data.hasMore);
 	const effectiveNextCursor = $derived(
@@ -547,12 +561,16 @@
 	{/if}
 </section>
 
-<SidePeekDialog
-	item={peekItem}
-	onClose={() => {
-		peekItem = null;
-	}}
-/>
+{#if peekModule}
+	{#await peekModule then { default: SidePeekDialog }}
+		<SidePeekDialog
+			item={peekItem}
+			onClose={() => {
+				peekItem = null;
+			}}
+		/>
+	{/await}
+{/if}
 
 <style>
 	/* Feed (izgah-ui-v5.md §5.1, §5.2): cards on a calm column, sticky day rows, an accent

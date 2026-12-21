@@ -191,8 +191,8 @@ Every v6 effect has a reduced form, applied under the Reduced effect level, `pre
 
 ## 11. Budgets
 
-*   Feed route JavaScript ≤ 177.2 KB gzip and total CSS ≤ 60 KB gzip (v5 §7). Room is made first: only the active locale's message catalogue loads in the browser (about 15 KB), the reading pane, keyboard help and card edit dialogs load on demand, and the unused legacy palettes leave the app CSS.
-*   A new `pnpm size` reads the Vite manifest and fails when a budget is exceeded; it runs at every milestone.
+*   Feed route JavaScript ≤ 177.2 kB gzip and total CSS ≤ 60 kB gzip (v5 §7). Room is made first: only the active locale's message catalogue loads in the browser (about 15 kB), the reading pane, keyboard help and card edit dialogs load on demand, and the unused legacy palettes leave the app CSS.
+*   `pnpm size` builds the app and measures both from the Vite manifest: Kit's client entry, `app.js`, the route's nodes and everything they import statically, plus the larger message catalogue, in gzip kilobytes of 1000 bytes (as Vite reports them). It fails when a budget is exceeded and runs at every milestone.
 
 ## 12. E2E contract
 
@@ -235,6 +235,7 @@ Defect fixes may ship as their own small change; M3 ships on its own because it 
 *   **2026-12-21 (M0):** content-led richness with the v5 bans kept; one adaptive stream; full media pipeline; automatic, customisable section tones and icons; app first. Glass rail replaced by a solid, dimmer rail.
 *   **2026-12-21 (M3, first part):** no icon columns on `site_icons` (see §9). `@material/material-color-utilities` stays on 0.3.x because 0.4.0 cannot be loaded by Node. The LQIP check uses `starts_with` because drizzle-kit splits SQL at a semicolon. Article authors now appear in the künye line of newly unfurled pages. Still to come in M3: letterbox trimming, `theme-color`, the GitHub owner avatar, manifest icons and the admin re-unfurl action.
 *   **2026-12-21 (21st.dev):** the maintainer's paid 21st.dev plan grants no extra rights. §17 replaces v5 §9 and lists the adopted sources, each MIT or a reference only. `link-preview`, `expandable-tabs`, `spotlight-card`, `shine-border` and `aurora-background` leave the candidate list. M2b, the interaction pack, runs before the lab. Copy loses its blur. The reading pane's resize handle is our own (no `paneforge`) and its width lives in a cookie.
+*   **2026-12-21 (M2, budgets):** the first `pnpm size` measurement was 181.2 kB, 4.0 kB over budget; the v5 M11 figure of 170.6 KB predates curator picks and used a method that was not recorded, so headroom is measured with `pnpm size` from now on. Loading only the active catalogue brought the feed route to 168.5 kB, and loading the reading pane and keyboard help on demand to 162.0 kB (15.2 kB room); CSS is 52.3 kB. The card edit dialogs move out with the M4 card rewrite rather than now, and the unused Künye palettes leave the app CSS when the CSS budget needs the room.
 *   **Open for the M1 lab:** card variants (current, v6-A, v6-B); cover tile motif (monogram, large icon, pattern); tint strength (0, 4, 8 %); neutral temperature (current cool, warmer); the reading-pane breakpoint; shadow and edge strength; the glass header; the interactions marked "lab choice" in §17.2 (gliding tooltip, hover highlight, avatar fan, picks cover preview); the theme switch as a cross-fade or a circular reveal (the reveal animates `clip-path`, which v5 §7 does not allow, so choosing it needs an exception recorded here).
 
 ## 16. Research summary

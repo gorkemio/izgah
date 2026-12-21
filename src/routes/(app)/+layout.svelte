@@ -8,7 +8,6 @@
 		type ShareComposerInitialState
 	} from '#lib/components/feed/ShareComposerDialog.svelte';
 	import BottomTabBar from '#lib/components/shell/BottomTabBar.svelte';
-	import KeyboardHelpDialog from '#lib/components/shell/KeyboardHelpDialog.svelte';
 	import SiteHeader from '#lib/components/shell/SiteHeader.svelte';
 	import Toaster from '#lib/components/platform/Toaster.svelte';
 	import {
@@ -17,6 +16,7 @@
 	} from '#lib/share/composer-controller.svelte.ts';
 	import { extractShareFromText, firstUriFromUriList } from '#lib/share/paste.ts';
 	import { resolveShortcut } from '#lib/client/keyboard-filter.ts';
+	import { whenIdle } from '#lib/client/idle.ts';
 	import { ThemeState, setThemeState } from '#lib/client/theme.svelte.ts';
 	import {
 		ShortcutPreference,
@@ -66,13 +66,15 @@
 			loadPalette();
 		}
 	});
+	$effect(() => whenIdle(loadPalette));
+
+	// Keyboard help loads the first time it opens (izgah-ui-v6.md §11).
+	type HelpModule = typeof import('#lib/components/shell/KeyboardHelpDialog.svelte');
+	let helpModule = $state<Promise<HelpModule> | null>(null);
 	$effect(() => {
-		if (typeof requestIdleCallback === 'function') {
-			const id = requestIdleCallback(loadPalette, { timeout: 4000 });
-			return () => cancelIdleCallback(id);
+		if (helpOpen) {
+			helpModule ??= import('#lib/components/shell/KeyboardHelpDialog.svelte');
 		}
-		const timer = setTimeout(loadPalette, 2000);
-		return () => clearTimeout(timer);
 	});
 	let helpHasPosts = $state(false);
 	let cmdkOpen = $state(false);
@@ -533,11 +535,15 @@
 			/>
 		{/await}
 	{/if}
-	<KeyboardHelpDialog
-		bind:open={helpOpen}
-		preference={shortcutPreference}
-		hasPosts={helpHasPosts}
-	/>
+	{#if helpModule}
+		{#await helpModule then { default: KeyboardHelpDialog }}
+			<KeyboardHelpDialog
+				bind:open={helpOpen}
+				preference={shortcutPreference}
+				hasPosts={helpHasPosts}
+			/>
+		{/await}
+	{/if}
 	<ShareComposerDialog
 		bind:open={composer.dialogOpen}
 		prefill={composer.dialogPrefill}
