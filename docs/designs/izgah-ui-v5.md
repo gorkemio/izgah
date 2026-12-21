@@ -336,6 +336,8 @@ An aurora background with the wordmark and a glass card that holds the form; red
 
 ## 9. Using 21st.dev
 
+*Superseded on 2026-12-21 by [`izgah-ui-v6.md` §17](./izgah-ui-v6.md#17-using-21stdev): licences are read from the upstream repository, adapted code is credited, and the candidates below were revised.*
+
 ### 9.1 Access
 
 The 21st CLI (`npm i -g @21st-dev/cli`, then `21st login` by the maintainer) is used to search the catalogue and read component code; the 21st MCP server may be used the same way when it is connected. Nothing is installed from the catalogue into the app as-is.
@@ -357,15 +359,15 @@ Seen in the catalogue; licences are checked when a component is adopted.
 
 | 21st.dev reference | Where in Izgah |
 | :--- | :--- |
-| `link-preview` | Link hover card |
-| `animated-tabs`, `expandable-tabs` | Type filter, settings tabs, mobile tab bar |
+| `animated-tabs` | Type filter, settings tabs, mobile tab bar |
 | `dot-loader` | Loading states (rewritten without gradients) |
 | `toolbar` | Entry action bar |
 | `sidebar`, `sidebar-news` | The rail and its notice card (for example "Install the extension") |
-| `spotlight-card`, `shine-border` | Section cards and the focused composer |
 | `theme-switcher-1` | Theme and effect level switch |
-| Sign-in category, `aurora-background` | Sign-in pages and empty states |
+| Sign-in category | Sign-in pages and empty states |
 | Hero, Features and Shaders categories | izgah.com only |
+
+Removed on 2026-12-21: `link-preview` (sends every link to microlink.io), `expandable-tabs` (no tab roles, animates width), `spotlight-card`, `shine-border` and `aurora-background` (glow, shimmer and gradients, §3.0).
 
 ## 10. Server additions
 
