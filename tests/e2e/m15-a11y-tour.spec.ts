@@ -190,7 +190,9 @@ test.describe('UI v2 visual and accessibility tour', () => {
 				// UI v5 Jade dark (izgah-ui-v5.md §3.1).
 				bg: 'rgb(9, 9, 11)',
 				text: 'rgb(244, 244, 245)',
-				accent: 'rgb(85, 208, 166)'
+				accent: 'rgb(85, 208, 166)',
+				// Screens that show Display P3 get the deeper jade (izgah-ui-v6.md §4).
+				accentP3: 'oklch(0.7769 0.16 167.4)'
 			},
 			{
 				// System mode follows the OS scheme and picks the chosen dark palette.
@@ -201,7 +203,7 @@ test.describe('UI v2 visual and accessibility tour', () => {
 				accent: 'rgb(157, 183, 255)'
 			}
 		];
-		for (const { cookies, colorScheme, bg, text, accent } of cases) {
+		for (const { cookies, colorScheme, bg, text, accent, accentP3 } of cases) {
 			const context = await browser.newContext({
 				colorScheme,
 				viewport: { width: 1280, height: 900 }
@@ -227,12 +229,18 @@ test.describe('UI v2 visual and accessibility tour', () => {
 					const result = {
 						bg: html.backgroundColor,
 						text: html.color,
-						accent: getComputedStyle(probe).backgroundColor
+						accent: getComputedStyle(probe).backgroundColor,
+						p3: matchMedia('(color-gamut: p3)').matches
 					};
 					probe.remove();
 					return result;
 				});
-				expect(resolved, label).toEqual({ bg, text, accent });
+				const { p3, ...colours } = resolved;
+				// Engines print oklch() channels with different float precision.
+				colours.accent = colours.accent.replace(/\d*\.\d+/g, (n) =>
+					String(Number(Number(n).toFixed(4)))
+				);
+				expect(colours, label).toEqual({ bg, text, accent: p3 && accentP3 ? accentP3 : accent });
 				await expect(page.locator('h1'), label).toHaveCount(1);
 				await expectNoHorizontalOverflow(page, label);
 			}

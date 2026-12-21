@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import * as prettier from 'prettier';
 
 export type Scheme = 'light' | 'dark';
 export type PaletteName = 'default' | 'contrast';
@@ -48,10 +49,10 @@ export function v5Palette(tokens: KunyeTokens, theme: string, scheme: Scheme): P
 	};
 }
 
-/** The high contrast palette of a scheme; it never casts shadows. */
+/** The high contrast palette of a scheme; it never casts shadows or draws a lit edge. */
 export function v5ContrastPalette(tokens: KunyeTokens, scheme: Scheme): Palette {
 	const none = Object.fromEntries(V5_SHADOWS.map((role) => [role, 'none']));
-	return { ...tokens.v5.contrast[scheme], ...none };
+	return { ...tokens.v5.contrast[scheme], ...none, edge: 'inset 0 0 0 0 transparent' };
 }
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -257,14 +258,35 @@ export function renderAll(tokens: KunyeTokens): Record<keyof typeof OUTPUTS, str
 	};
 }
 
-function main(): void {
-	const rendered = renderAll(readTokens());
+/**
+ * Formats every output with the Prettier settings that apply to its file, so the generated
+ * stylesheets pass `prettier --check` however long a value grows (layered shadows wrap).
+ */
+export async function formatOutputs(
+	rendered: Record<keyof typeof OUTPUTS, string>
+): Promise<Record<keyof typeof OUTPUTS, string>> {
+	const keys = Object.keys(OUTPUTS) as (keyof typeof OUTPUTS)[];
+	const formatted = await Promise.all(
+		keys.map(async (key) => {
+			const filepath = path.join(ROOT, OUTPUTS[key]);
+			const options = (await prettier.resolveConfig(filepath)) ?? {};
+			return prettier.format(rendered[key], { ...options, filepath });
+		})
+	);
+	return Object.fromEntries(keys.map((key, index) => [key, formatted[index]])) as Record<
+		keyof typeof OUTPUTS,
+		string
+	>;
+}
+
+async function main(): Promise<void> {
+	const outputs = await formatOutputs(renderAll(readTokens()));
 	for (const [key, file] of Object.entries(OUTPUTS) as [keyof typeof OUTPUTS, string][]) {
-		fs.writeFileSync(path.join(ROOT, file), rendered[key]);
+		fs.writeFileSync(path.join(ROOT, file), outputs[key]);
 		console.log(`wrote ${file}`);
 	}
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	main();
+	await main();
 }

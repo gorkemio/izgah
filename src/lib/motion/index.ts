@@ -15,13 +15,29 @@ import {
 	type TransitionConfig
 } from 'svelte/transition';
 
-/** Durations in milliseconds (§6). */
+/** Durations in milliseconds (izgah-ui-v5.md §6; press to sheet from izgah-ui-v6.md §6). */
 export const DURATION = {
 	fast: 120,
 	base: 200,
 	slow: 300,
-	celebrate: 450
+	celebrate: 450,
+	press: 120,
+	pop: 180,
+	pane: 240,
+	sheet: 450
 } as const;
+
+/**
+ * Easing curves (izgah-ui-v6.md §6), the same values as the --ease-* tokens in tokens.css, for
+ * inline styles and the Web Animations API. `easeOut` is the closest `svelte/easing` function to
+ * `EASE.out`, for Svelte transitions.
+ */
+export const EASE = {
+	out: 'cubic-bezier(0.23, 1, 0.32, 1)',
+	move: 'cubic-bezier(0.77, 0, 0.175, 1)',
+	drawer: 'cubic-bezier(0.32, 0.72, 0, 1)'
+} as const;
+export { quintOut as easeOut } from 'svelte/easing';
 
 /** Spring settings for `svelte/motion` `Spring` (stiffness and damping between 0 and 1). */
 export const SPRING = {
