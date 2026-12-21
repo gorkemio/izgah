@@ -50,11 +50,33 @@
 		--tab-bar-h: 0px;
 		--sticky-top: var(--header-h);
 
-		/* Motion (§ principle 7) */
+		/*
+		 * Motion (izgah-ui-v6.md §6): ease-out for entries and feedback, ease-move for things that
+		 * travel across the screen, the drawer curve for sheets and a gentle settle for springs.
+		 * src/lib/motion/index.ts exports the same values for script-driven motion.
+		 */
 		--dur-fast: 120ms;
 		--dur-base: 160ms;
 		--dur-panel: 200ms;
-		--ease: cubic-bezier(0.2, 0, 0, 1);
+		--dur-press: 120ms;
+		--dur-pop: 180ms;
+		--dur-pane: 240ms;
+		--dur-sheet: 450ms;
+		--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+		--ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+		--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+		--ease-settle: linear(
+			0,
+			0.13 4%,
+			0.42 10%,
+			0.75 18%,
+			0.94 26%,
+			1.015 34%,
+			1.02 42%,
+			1.005 55%,
+			1
+		);
+		--ease: var(--ease-out);
 	}
 
 	:root[data-theme='light'] {
@@ -84,6 +106,10 @@
 			--dur-fast: 0ms;
 			--dur-base: 0ms;
 			--dur-panel: 0ms;
+			--dur-press: 0ms;
+			--dur-pop: 0ms;
+			--dur-pane: 0ms;
+			--dur-sheet: 0ms;
 		}
 	}
 
@@ -200,11 +226,15 @@
 			var(--v5-dark-highlight-foreground)
 		);
 
-		/* Elevation (§3.4); light-dark() accepts only colours, so shadows switch below. */
+		/*
+		 * Elevation (§3.4, izgah-ui-v6.md §4); light-dark() accepts only colours, so shadows switch
+		 * below. --edge is the lit top edge that dark surfaces add in front of their shadow.
+		 */
 		--elevation-sm: var(--v5-light-shadow-sm);
 		--elevation-md: var(--v5-light-shadow-md);
 		--elevation-lg: var(--v5-light-shadow-lg);
 		--elevation-xl: var(--v5-light-shadow-xl);
+		--edge: var(--v5-light-edge);
 	}
 
 	[data-scheme='light'] {
@@ -218,6 +248,7 @@
 			--elevation-md: var(--v5-dark-shadow-md);
 			--elevation-lg: var(--v5-dark-shadow-lg);
 			--elevation-xl: var(--v5-dark-shadow-xl);
+			--edge: var(--v5-dark-edge);
 		}
 	}
 
@@ -229,6 +260,7 @@
 		--elevation-md: var(--v5-dark-shadow-md);
 		--elevation-lg: var(--v5-dark-shadow-lg);
 		--elevation-xl: var(--v5-dark-shadow-xl);
+		--edge: var(--v5-dark-edge);
 	}
 
 	@media (prefers-contrast: more), (forced-colors: active) {
@@ -239,6 +271,21 @@
 			--elevation-md: none;
 			--elevation-lg: none;
 			--elevation-xl: none;
+			--edge: inset 0 0 0 0 transparent;
+		}
+	}
+
+	/*
+	 * Accent depth (izgah-ui-v6.md §4): jade in Display P3 where the screen can show it. The hex
+	 * values stay the tested base, and the high contrast palettes keep their own accent.
+	 */
+	@media (color-gamut: p3) and (not (prefers-contrast: more)) and (not (forced-colors: active)) {
+		:root:not([data-light-theme='contrast']) {
+			--v5-light-primary: oklch(0.5163 0.128 167.5);
+		}
+
+		:root:not([data-dark-theme='contrast']) {
+			--v5-dark-primary: oklch(0.7769 0.16 167.4);
 		}
 	}
 }

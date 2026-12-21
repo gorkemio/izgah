@@ -362,11 +362,13 @@
 		min-block-size: 36px;
 		padding: 0 var(--space-4);
 		font: var(--type-ui);
-		color: var(--primary-foreground);
-		background: var(--primary);
+		color: var(--background);
+		background: var(--foreground);
 		border: 1px solid transparent;
 		border-radius: 8px;
-		box-shadow: var(--elevation-sm);
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.16),
+			0 1px 2px rgb(0 0 0 / 0.2);
 		cursor: pointer;
 		transition:
 			background-color var(--dur-fast) var(--ease),
@@ -375,12 +377,7 @@
 	}
 
 	.auth-main :global(.primary-btn:hover:not(:disabled)) {
-		background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
-		border-color: color-mix(in oklab, var(--primary) 88%, var(--foreground));
-	}
-
-	.auth-main :global(.primary-btn:active:not(:disabled)) {
-		opacity: 0.9;
+		background: color-mix(in oklab, var(--foreground) 86%, var(--background));
 	}
 
 	.auth-main :global(.primary-btn:disabled) {
@@ -402,7 +399,20 @@
 			transition:
 				background-color var(--dur-fast) var(--ease),
 				border-color var(--dur-fast) var(--ease),
-				opacity var(--dur-fast) var(--ease);
+				opacity var(--dur-fast) var(--ease),
+				scale var(--dur-press) var(--ease-out);
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) and (not (prefers-contrast: more)) and (not (forced-colors: active)) {
+		.auth-main :global(.primary-btn:active:not(:disabled, [data-effects='reduced'] *)) {
+			scale: 0.97;
+		}
+	}
+
+	@media (prefers-contrast: more), (forced-colors: active) {
+		.auth-main :global(.primary-btn) {
+			box-shadow: none;
 		}
 	}
 

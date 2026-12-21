@@ -44,7 +44,8 @@
 			background-color var(--dur-fast) var(--ease),
 			border-color var(--dur-fast) var(--ease),
 			color var(--dur-fast) var(--ease),
-			opacity var(--dur-fast) var(--ease);
+			opacity var(--dur-fast) var(--ease),
+			scale var(--dur-press) var(--ease-out);
 	}
 
 	.btn-sm {
@@ -59,8 +60,11 @@
 		color: var(--foreground);
 	}
 
-	.btn:active:not(:disabled, [aria-disabled='true']) {
-		translate: 0 1px;
+	/* Press (izgah-ui-v6.md §6), as the `press` utility: only outside reduced effects. */
+	@media (prefers-reduced-motion: no-preference) and (not (prefers-contrast: more)) and (not (forced-colors: active)) {
+		.btn:active:not(:disabled, [aria-disabled='true'], [data-effects='reduced'] *) {
+			scale: 0.97;
+		}
 	}
 
 	.btn[aria-disabled='true'],
@@ -74,16 +78,38 @@
 		opacity: 0.78;
 	}
 
+	/* The primary action is solid ink with a lit top edge (izgah-ui-v5.md §3.0); jade is the
+	   accent fill for secondary emphasis. */
 	.btn-primary {
+		background: var(--foreground);
+		color: var(--background);
+		border-color: transparent;
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.16),
+			0 1px 2px rgb(0 0 0 / 0.2);
+	}
+
+	.btn-primary:hover:not(:disabled, [aria-disabled='true']) {
+		background: color-mix(in oklab, var(--foreground) 86%, var(--background));
+		color: var(--background);
+	}
+
+	.btn-accent {
 		background: var(--primary);
 		color: var(--primary-foreground);
 		border-color: transparent;
 		box-shadow: var(--elevation-sm);
 	}
 
-	.btn-primary:hover:not(:disabled, [aria-disabled='true']) {
+	.btn-accent:hover:not(:disabled, [aria-disabled='true']) {
 		background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
 		color: var(--primary-foreground);
+	}
+
+	@media (prefers-contrast: more), (forced-colors: active) {
+		.btn-primary {
+			box-shadow: none;
+		}
 	}
 
 	.btn-subtle,
@@ -579,10 +605,10 @@
 		margin: auto;
 		padding: var(--space-5);
 		border: 1px solid var(--border);
-		border-radius: 12px;
+		border-radius: 16px;
 		background: var(--card);
 		color: var(--foreground);
-		box-shadow: var(--elevation-lg);
+		box-shadow: var(--edge), var(--elevation-xl);
 	}
 
 	dialog.izgah-dialog:modal {
@@ -636,7 +662,7 @@
 		border-radius: 8px;
 		background: var(--card);
 		color: var(--foreground);
-		box-shadow: var(--elevation-lg);
+		box-shadow: var(--edge), var(--elevation-lg);
 		min-inline-size: 10.5rem;
 		max-inline-size: calc(100dvw - 1rem);
 	}

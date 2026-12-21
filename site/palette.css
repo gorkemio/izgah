@@ -36,7 +36,9 @@
 	--color-on-accent: #ffffff;
 	--color-accent-soft: #f4f4f6;
 	--color-accent-border: #8a8c94;
-	--shadow-lg: 0 0 0 1px rgb(0 0 0 / 0.05), 0 16px 40px -12px rgb(0 0 0 / 0.14);
+	--shadow-lg:
+		0 0 0 1px rgb(24 24 27 / 0.06), 0 3px 6px -3px rgb(24 24 27 / 0.045),
+		0 16px 36px -10px rgb(24 24 27 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -73,7 +75,9 @@
 		--color-on-accent: #04140e;
 		--color-accent-soft: #18181b;
 		--color-accent-border: #62646c;
-		--shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 48px -12px rgb(0 0 0 / 0.7);
+		--shadow-lg:
+			0 0 0 1px rgb(255 255 255 / 0.08), 0 3px 6px -3px rgb(0 0 0 / 0.42),
+			0 16px 36px -10px rgb(0 0 0 / 0.4);
 	}
 }
 

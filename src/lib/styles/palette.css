@@ -207,10 +207,19 @@
 		--v5-light-visited: #4f6f68;
 		--v5-light-highlight: #dcf5ec;
 		--v5-light-highlight-foreground: #17171a;
-		--v5-light-shadow-sm: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.04);
-		--v5-light-shadow-md: 0 0 0 1px rgb(0 0 0 / 0.05), 0 6px 16px -6px rgb(0 0 0 / 0.08);
-		--v5-light-shadow-lg: 0 0 0 1px rgb(0 0 0 / 0.05), 0 16px 40px -12px rgb(0 0 0 / 0.14);
-		--v5-light-shadow-xl: 0 0 0 1px rgb(0 0 0 / 0.06), 0 28px 72px -16px rgb(0 0 0 / 0.2);
+		--v5-light-shadow-sm:
+			0 0 0 1px rgb(24 24 27 / 0.06), 0 1px 2px rgb(24 24 27 / 0.05),
+			0 2px 6px -2px rgb(24 24 27 / 0.06);
+		--v5-light-shadow-md:
+			0 0 0 1px rgb(24 24 27 / 0.06), 0 2px 4px -2px rgb(24 24 27 / 0.05),
+			0 8px 18px -6px rgb(24 24 27 / 0.06);
+		--v5-light-shadow-lg:
+			0 0 0 1px rgb(24 24 27 / 0.06), 0 3px 6px -3px rgb(24 24 27 / 0.045),
+			0 16px 36px -10px rgb(24 24 27 / 0.06);
+		--v5-light-shadow-xl:
+			0 0 0 1px rgb(24 24 27 / 0.07), 0 4px 8px -4px rgb(24 24 27 / 0.04),
+			0 28px 64px -16px rgb(24 24 27 / 0.06);
+		--v5-light-edge: inset 0 0 0 0 transparent;
 		--v5-dark-success: #5ccf8f;
 		--v5-dark-success-foreground: #06120b;
 		--v5-dark-success-soft: #0f2219;
@@ -272,10 +281,18 @@
 		--v5-dark-visited: #a0bcb3;
 		--v5-dark-highlight: #123329;
 		--v5-dark-highlight-foreground: #f4f4f5;
-		--v5-dark-shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5);
-		--v5-dark-shadow-md: 0 0 0 1px rgb(255 255 255 / 0.07), 0 8px 24px -8px rgb(0 0 0 / 0.6);
-		--v5-dark-shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.08), 0 20px 48px -12px rgb(0 0 0 / 0.7);
-		--v5-dark-shadow-xl: 0 0 0 1px rgb(255 255 255 / 0.08), 0 32px 80px -16px rgb(0 0 0 / 0.75);
+		--v5-dark-shadow-sm:
+			0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.5), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+		--v5-dark-shadow-md:
+			0 0 0 1px rgb(255 255 255 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.45),
+			0 8px 18px -6px rgb(0 0 0 / 0.4);
+		--v5-dark-shadow-lg:
+			0 0 0 1px rgb(255 255 255 / 0.08), 0 3px 6px -3px rgb(0 0 0 / 0.42),
+			0 16px 36px -10px rgb(0 0 0 / 0.4);
+		--v5-dark-shadow-xl:
+			0 0 0 1px rgb(255 255 255 / 0.08), 0 4px 8px -4px rgb(0 0 0 / 0.4),
+			0 28px 64px -16px rgb(0 0 0 / 0.4);
+		--v5-dark-edge: inset 0 1px 0 rgb(255 255 255 / 0.05);
 	}
 
 	[data-light-theme='contrast'] {
@@ -344,6 +361,7 @@
 		--v5-light-shadow-md: none;
 		--v5-light-shadow-lg: none;
 		--v5-light-shadow-xl: none;
+		--v5-light-edge: inset 0 0 0 0 transparent;
 	}
 
 	[data-dark-theme='contrast'] {
@@ -412,5 +430,6 @@
 		--v5-dark-shadow-md: none;
 		--v5-dark-shadow-lg: none;
 		--v5-dark-shadow-xl: none;
+		--v5-dark-edge: inset 0 0 0 0 transparent;
 	}
 }

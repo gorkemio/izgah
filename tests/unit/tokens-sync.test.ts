@@ -1,10 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OUTPUTS, readTokens, renderAll, standaloneRoles } from '../../scripts/tokens/build';
+import {
+	OUTPUTS,
+	formatOutputs,
+	readTokens,
+	renderAll,
+	standaloneRoles
+} from '../../scripts/tokens/build';
 
 const tokens = readTokens();
 const rendered = renderAll(tokens);
+const formatted = await formatOutputs(rendered);
 
 /** Collects `--name: value` pairs of the first `:root { … }` block outside any @media rule. */
 function topLevelRoot(css: string): Record<string, string> {
@@ -21,7 +28,7 @@ describe('Künye tokens come from one source (tokens/izgah.json)', () => {
 	it.each(Object.entries(OUTPUTS))('%s palette (%s) matches a fresh render', (key, file) => {
 		const onDisk = fs.readFileSync(path.resolve(file), 'utf8');
 		expect(onDisk, `${file} is out of date: run \`pnpm tokens\``).toBe(
-			rendered[key as keyof typeof OUTPUTS]
+			formatted[key as keyof typeof OUTPUTS]
 		);
 	});
 
