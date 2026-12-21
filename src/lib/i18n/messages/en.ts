@@ -565,6 +565,7 @@ export const en = {
 	'media.fileNotFound': 'Image file not found.',
 	'media.keyFormat': 'Invalid image key format.',
 	'media.keyInvalid': 'Invalid image key.',
+	'media.widthInvalid': 'Unsupported image width.',
 	'media.notFound': 'Image not found.',
 	'metrics.activeMembers': 'Active members',
 	'metrics.activeShares': 'Active shares',

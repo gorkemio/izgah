@@ -8,10 +8,15 @@ import { db, type Database } from '#lib/server/db/client.ts';
 import { canonicalResources, mediaAssets } from '#lib/server/db/schema.ts';
 import { env } from '#lib/server/env.ts';
 import { logger } from '#lib/server/logger.ts';
+import { extractImageColours, type StoredAccent } from '#lib/server/media/colour.ts';
 
 // Configure libvips global bounds once on module load per Technical Plan §2.
 sharp.cache(false);
 sharp.concurrency(2);
+// Remote images are untrusted: SVG must never be decoded, whatever the magic bytes claim.
+sharp.block({
+	operation: ['VipsForeignLoadSvg', 'VipsForeignLoadSvgFile', 'VipsForeignLoadSvgBuffer']
+});
 
 export const ASSET_KEY_REGEX = /^[0-9a-f]{64}$/;
 export const MAX_INPUT_PIXELS = 40_000_000;
@@ -19,6 +24,13 @@ export const THUMBNAIL_MAX_WIDTH = 1200;
 export const THUMBNAIL_MAX_HEIGHT = 630;
 export const THUMBNAIL_WEBP_QUALITY = 80;
 export const ORPHAN_MEDIA_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** Narrower copies served with `?w=` (docs/designs/izgah-ui-v6.md §2.4). */
+export const MEDIA_VARIANT_WIDTHS = [320, 640, 960] as const;
+export type MediaVariantWidth = (typeof MEDIA_VARIANT_WIDTHS)[number];
+/** Images at least this wide get a blurred placeholder (§2.3). */
+export const LQIP_MIN_WIDTH = 320;
+const LQIP_WIDTH = 16;
+const LQIP_QUALITY = 40;
 
 export type SupportedRasterFormat = 'jpeg' | 'png' | 'webp' | 'gif';
 export type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -50,6 +62,19 @@ export interface StoredThumbnailAsset {
 	filePath: string;
 	/** Encoded WebP bytes, kept so a file removed by a concurrent orphan cleanup can be restored. */
 	data?: Buffer;
+	/** Mean colour as `#rrggbb` (docs/designs/izgah-ui-v6.md §1). */
+	placeholder?: string | null;
+	accent?: StoredAccent | null;
+	/** 16 px WebP data URI for large previews. */
+	lqip?: string | null;
+	/** Narrower copies written next to the file, with their bytes for the same restore. */
+	variants?: StoredMediaVariant[];
+}
+
+export interface StoredMediaVariant {
+	width: MediaVariantWidth;
+	filePath: string;
+	data: Buffer;
 }
 
 export type ThumbnailWriteResult =
@@ -95,6 +120,41 @@ export function resolveMediaAssetPath(assetKey: string, storageDirOverride?: str
 	}
 
 	return resolvedPath;
+}
+
+/** Path of a narrower copy: `<shard>/<asset_key>.w<width>.webp`. */
+export function resolveMediaVariantPath(
+	assetKey: string,
+	width: MediaVariantWidth,
+	storageDirOverride?: string
+): string {
+	if (!MEDIA_VARIANT_WIDTHS.includes(width)) {
+		throw new InvalidAssetKeyError();
+	}
+	return resolveMediaAssetPath(assetKey, storageDirOverride).replace(/\.webp$/, `.w${width}.webp`);
+}
+
+/** Every file of an asset: the main WebP and any narrower copies. */
+export function mediaAssetFilePaths(assetKey: string, storageDirOverride?: string): string[] {
+	return [
+		resolveMediaAssetPath(assetKey, storageDirOverride),
+		...MEDIA_VARIANT_WIDTHS.map((width) =>
+			resolveMediaVariantPath(assetKey, width, storageDirOverride)
+		)
+	];
+}
+
+export async function writeFileAtomically(filePath: string, data: Buffer): Promise<void> {
+	const dir = path.dirname(filePath);
+	await fs.mkdir(dir, { recursive: true });
+	const tempPath = path.join(dir, `.${path.basename(filePath)}.${crypto.randomUUID()}.tmp`);
+	try {
+		await fs.writeFile(tempPath, data);
+		await fs.rename(tempPath, filePath);
+	} catch (error) {
+		await fs.unlink(tempPath).catch(() => {});
+		throw error;
+	}
 }
 
 /**
@@ -193,6 +253,8 @@ export interface ImageShape {
 	fit: 'inside' | 'cover';
 	withoutEnlargement: boolean;
 	quality: number;
+	/** Large previews also get narrower copies and a blurred placeholder. */
+	derivatives?: boolean;
 }
 
 /** Link preview covers: at most 1200×630, never enlarged. */
@@ -201,7 +263,8 @@ export const THUMBNAIL_SHAPE: ImageShape = {
 	height: THUMBNAIL_MAX_HEIGHT,
 	fit: 'inside',
 	withoutEnlargement: true,
-	quality: THUMBNAIL_WEBP_QUALITY
+	quality: THUMBNAIL_WEBP_QUALITY,
+	derivatives: true
 };
 
 /** Site icons (izgah-ui-v5.md §10.1): at most 64×64, small icons are not blown up. */
@@ -273,17 +336,17 @@ export async function processAndWriteThumbnailToDisk(
 
 	const assetKey = crypto.createHash('sha256').update(data).digest('hex');
 	const finalPath = resolveMediaAssetPath(assetKey, options.storageDir);
-	const shardDir = path.dirname(finalPath);
-	await fs.mkdir(shardDir, { recursive: true });
+	const derived = await deriveMediaData(data, info.width, shape);
+	const variants: StoredMediaVariant[] = derived.variants.map((variant) => ({
+		width: variant.width,
+		data: variant.data,
+		filePath: resolveMediaVariantPath(assetKey, variant.width, options.storageDir)
+	}));
 
-	const tempPath = path.join(shardDir, `.${assetKey}.${crypto.randomUUID()}.tmp`);
-	try {
-		await fs.writeFile(tempPath, data);
-		await fs.rename(tempPath, finalPath);
-	} catch (error) {
-		await fs.unlink(tempPath).catch(() => {});
-		throw error;
+	for (const variant of variants) {
+		await writeFileAtomically(variant.filePath, variant.data);
 	}
+	await writeFileAtomically(finalPath, data);
 
 	return {
 		status: 'stored',
@@ -293,9 +356,55 @@ export async function processAndWriteThumbnailToDisk(
 			width: info.width,
 			height: info.height,
 			filePath: finalPath,
-			data
+			data,
+			placeholder: derived.placeholder,
+			accent: derived.accent,
+			lqip: derived.lqip,
+			variants
 		}
 	};
+}
+
+export interface DerivedMediaData {
+	placeholder: string;
+	accent: StoredAccent | null;
+	lqip: string | null;
+	variants: Array<{ width: MediaVariantWidth; data: Buffer }>;
+}
+
+/**
+ * Colour, placeholder and narrower copies of an encoded WebP (docs/designs/izgah-ui-v6.md §1–2).
+ * Deterministic for the same bytes, so the backfill can rebuild them from files on disk.
+ */
+export async function deriveMediaData(
+	webp: Buffer,
+	width: number,
+	shape: Pick<ImageShape, 'quality' | 'derivatives'>
+): Promise<DerivedMediaData> {
+	const { placeholder, accent } = await extractImageColours(webp);
+	if (!shape.derivatives) {
+		return { placeholder, accent, lqip: null, variants: [] };
+	}
+
+	let lqip: string | null = null;
+	if (width >= LQIP_MIN_WIDTH) {
+		const tiny = await sharp(webp)
+			.resize({ width: LQIP_WIDTH })
+			.webp({ quality: LQIP_QUALITY, smartSubsample: true })
+			.toBuffer();
+		lqip = `data:image/webp;base64,${tiny.toString('base64')}`;
+	}
+
+	const variants: DerivedMediaData['variants'] = [];
+	for (const variantWidth of MEDIA_VARIANT_WIDTHS) {
+		if (variantWidth >= width) continue;
+		const data = await sharp(webp)
+			.resize({ width: variantWidth })
+			.webp({ quality: shape.quality })
+			.toBuffer();
+		variants.push({ width: variantWidth, data });
+	}
+	return { placeholder, accent, lqip, variants };
 }
 
 /**
@@ -311,35 +420,47 @@ export async function lockMediaAssetKeyInTx(tx: DbOrTx, assetKey: string): Promi
  * removed the file between the worker's write and the attach, write it again atomically.
  */
 export async function ensureMediaAssetFileInTx(asset: StoredThumbnailAsset): Promise<void> {
-	try {
-		await fs.access(asset.filePath);
-		return;
-	} catch {
-		// Missing: restore below.
+	const files = [
+		{ filePath: asset.filePath, data: asset.data },
+		...(asset.variants ?? []).map((variant) => ({ filePath: variant.filePath, data: variant.data }))
+	];
+	for (const file of files) {
+		try {
+			await fs.access(file.filePath);
+			continue;
+		} catch {
+			// Missing: restore below.
+		}
+		if (!file.data) {
+			logger.warn('Thumbnail file missing after attach and no buffer to restore it', {
+				asset_key: asset.assetKey
+			});
+			continue;
+		}
+		await writeFileAtomically(file.filePath, file.data);
 	}
-	if (!asset.data) {
-		logger.warn('Thumbnail file missing after attach and no buffer to restore it', {
-			asset_key: asset.assetKey
-		});
-		return;
-	}
-	await fs.mkdir(path.dirname(asset.filePath), { recursive: true });
-	const tempPath = path.join(
-		path.dirname(asset.filePath),
-		`.${asset.assetKey}.${crypto.randomUUID()}.tmp`
-	);
-	try {
-		await fs.writeFile(tempPath, asset.data);
-		await fs.rename(tempPath, asset.filePath);
-	} catch (error) {
-		await fs.unlink(tempPath).catch(() => {});
-		throw error;
-	}
+}
+
+/** The v6 colour and placeholder columns of an asset, when they were computed. */
+function mediaColumns(
+	asset: Pick<StoredThumbnailAsset, 'placeholder' | 'accent' | 'lqip' | 'variants'>
+): Partial<typeof mediaAssets.$inferInsert> {
+	if (asset.placeholder === undefined) return {};
+	return {
+		placeholder: asset.placeholder,
+		accentHue: asset.accent?.hue ?? null,
+		accentChroma: asset.accent?.chroma ?? null,
+		lqip: asset.lqip ?? null,
+		variantWidths: (asset.variants ?? []).map((variant) => variant.width)
+	};
 }
 
 export async function upsertAndIncrementMediaAssetInTx(
 	tx: DbOrTx,
-	asset: Pick<StoredThumbnailAsset, 'assetKey' | 'byteSize' | 'width' | 'height'>
+	asset: Pick<
+		StoredThumbnailAsset,
+		'assetKey' | 'byteSize' | 'width' | 'height' | 'placeholder' | 'accent' | 'lqip' | 'variants'
+	>
 ): Promise<void> {
 	await tx
 		.insert(mediaAssets)
@@ -350,13 +471,15 @@ export async function upsertAndIncrementMediaAssetInTx(
 			width: asset.width,
 			height: asset.height,
 			refCount: 1,
-			orphanedAt: null
+			orphanedAt: null,
+			...mediaColumns(asset)
 		})
 		.onConflictDoUpdate({
 			target: mediaAssets.assetKey,
 			set: {
 				refCount: sql`${mediaAssets.refCount} + 1`,
-				orphanedAt: null
+				orphanedAt: null,
+				...mediaColumns(asset)
 			}
 		});
 }
@@ -449,15 +572,16 @@ export async function cleanupOrphanMediaAssets(options?: {
 		// Unlink while the per-key locks are held, so a worker attaching the same image either sees
 		// the row gone and rewrites the file afterwards, or attaches before this transaction starts.
 		for (const row of deleted) {
-			const filePath = resolveMediaAssetPath(row.assetKey, options?.storageDir);
-			await fs.unlink(filePath).catch((error: NodeJS.ErrnoException) => {
-				if (error?.code !== 'ENOENT') {
-					logger.warn('Failed to unlink orphan thumbnail file', {
-						asset_key: row.assetKey,
-						error: error.message
-					});
-				}
-			});
+			for (const filePath of mediaAssetFilePaths(row.assetKey, options?.storageDir)) {
+				await fs.unlink(filePath).catch((error: NodeJS.ErrnoException) => {
+					if (error?.code !== 'ENOENT') {
+						logger.warn('Failed to unlink orphan thumbnail file', {
+							asset_key: row.assetKey,
+							error: error.message
+						});
+					}
+				});
+			}
 		}
 		return deleted;
 	});

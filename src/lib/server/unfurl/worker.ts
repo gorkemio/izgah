@@ -495,7 +495,12 @@ async function unlinkIfUnreferencedMediaAsset(
 				.where(eq(mediaAssets.assetKey, storedAsset.assetKey))
 				.limit(1);
 			if (!existingAsset) {
-				await fs.unlink(storedAsset.filePath).catch(() => {});
+				for (const filePath of [
+					storedAsset.filePath,
+					...(storedAsset.variants ?? []).map((variant) => variant.filePath)
+				]) {
+					await fs.unlink(filePath).catch(() => {});
+				}
 			}
 		});
 	} catch {

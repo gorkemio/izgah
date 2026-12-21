@@ -36,6 +36,13 @@
 			"when": 1797548877482,
 			"tag": "0004_curator_picks",
 			"breakpoints": true
+		},
+		{
+			"idx": 5,
+			"version": "7",
+			"when": 1797877809088,
+			"tag": "0005_ui_v6_media",
+			"breakpoints": true
 		}
 	]
 }

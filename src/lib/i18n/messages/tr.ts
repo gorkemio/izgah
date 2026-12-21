@@ -571,6 +571,7 @@ export const tr: Record<MessageKey, string> = {
 	'media.fileNotFound': 'Görsel dosyası bulunamadı.',
 	'media.keyFormat': 'Geçersiz görsel anahtarı biçimi.',
 	'media.keyInvalid': 'Geçersiz görsel anahtarı.',
+	'media.widthInvalid': 'Desteklenmeyen görsel genişliği.',
 	'media.notFound': 'Görsel bulunamadı.',
 	'metrics.activeMembers': 'Aktif üye',
 	'metrics.activeShares': 'Aktif paylaşım',
