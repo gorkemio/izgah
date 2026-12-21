@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import { t } from '#lib/i18n/index.ts';
 	import { formatWhen } from '#lib/format/date.ts';
 	import { startVisibilityPoller } from '#lib/client/visibility-poller.ts';
@@ -189,7 +191,7 @@
 				{/each}
 			</div>
 		{:else if items.length === 0}
-			<p class="px-4 py-8 text-center text-[13px] text-muted-foreground">{t('notif.empty')}</p>
+			<EmptyState size="sm" inset icon={CheckCheck} title={t('notif.empty')} />
 		{:else}
 			<ul class="max-h-[60dvh] overflow-y-auto p-1.5" role="list">
 				{#each items as notif (notif.id)}

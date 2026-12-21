@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import { t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { modifierLabel } from '#lib/platform.ts';
@@ -449,7 +451,13 @@
 			<div aria-live="polite" class="sr-only">{commentLiveAnnouncement}</div>
 
 			{#if data.comments.length === 0}
-				<p class="empty-comments text-[13.5px] text-muted-foreground">{t('comment.empty')}</p>
+				<EmptyState
+					size="sm"
+					inset
+					class="empty-comments"
+					icon={MessageCircle}
+					description={t('comment.empty')}
+				/>
 			{:else}
 				<ol class="comment-list grid gap-5">
 					{#each data.comments as comment, commentIndex (comment.id)}

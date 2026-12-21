@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogClose from '#lib/components/platform/DialogClose.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { contentTypeLabel } from '#lib/types/feed.ts';
 	import { page } from '$app/state';
@@ -394,14 +395,7 @@
 			{t('nav.shareLink')}
 		</h2>
 		{#if onCancelClick}
-			<button
-				type="button"
-				class="btn btn-ghost btn-sm"
-				aria-label={t('composer.close')}
-				onclick={onCancelClick}
-			>
-				{t('common.close')}
-			</button>
+			<DialogClose class="-me-1.5" label={t('composer.close')} onclick={onCancelClick} />
 		{/if}
 	</header>
 

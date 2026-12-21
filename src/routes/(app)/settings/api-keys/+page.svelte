@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { watchFieldValidity } from '#lib/client/field-validity.ts';
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { t } from '#lib/i18n/index.ts';
 	import { pageTitle, sourceUrl } from '#lib/instance.ts';
 	import { page } from '$app/state';
@@ -26,7 +29,6 @@
 	let creating = $state(false);
 	let revoking = $state(false);
 	let liveAnnouncement = $state('');
-	let announcementToggle = false;
 
 	let codeEl = $state<HTMLElement | null>(null);
 	let copyBtnEl = $state<HTMLButtonElement | null>(null);
@@ -47,134 +49,21 @@
 		return formatWhen(date);
 	}
 
-	function isControlUserInvalid(
-		control: HTMLInputElement,
-		supportsUserInvalid: boolean,
-		dirtyFields: WeakSet<HTMLInputElement>
-	): boolean {
-		if (supportsUserInvalid) {
-			try {
-				return control.matches(':user-invalid');
-			} catch {
-				return dirtyFields.has(control) && !control.validity.valid;
-			}
-		}
-		return dirtyFields.has(control) && !control.validity.valid;
-	}
-
-	function syncControlAccessibility(
-		control: HTMLInputElement,
-		supportsUserInvalid: boolean,
-		dirtyFields: WeakSet<HTMLInputElement>
-	): { invalid: boolean; message: string } {
-		const invalid = isControlUserInvalid(control, supportsUserInvalid, dirtyFields);
-		if (!supportsUserInvalid) {
-			control.classList.toggle('user-invalid-fallback', invalid);
-		}
-		control.setAttribute('aria-invalid', invalid ? 'true' : 'false');
-
-		const hintId = control.dataset.hint;
-		const errorId = control.dataset.error;
-		const describedBy = [hintId, ...(invalid && errorId ? [errorId] : [])].filter(Boolean);
-		if (describedBy.length > 0) {
-			control.setAttribute('aria-describedby', describedBy.join(' '));
-		} else {
-			control.removeAttribute('aria-describedby');
-		}
-
-		let message = '';
-		if (invalid && errorId) {
-			const errorEl = document.getElementById(errorId);
-			message = errorEl?.dataset.message ?? '';
-		}
-		return { invalid, message };
-	}
-
 	$effect(() => {
 		const formNode = createFormEl;
 		if (!formNode) {
 			return;
 		}
-
-		const supportsUserInvalid =
-			typeof CSS !== 'undefined' && CSS.supports('selector(:user-invalid)');
-		const dirtyFields = new WeakSet<HTMLInputElement>();
-		const timers = new WeakMap<HTMLInputElement, number>();
-		const controls = Array.from(formNode.querySelectorAll<HTMLInputElement>('input[data-error]'));
-
-		const syncState = (control: HTMLInputElement) => {
-			const result = syncControlAccessibility(control, supportsUserInvalid, dirtyFields);
-			if (control.name === 'name') {
-				nameInvalid = result.invalid;
-			}
-			return result;
-		};
-
-		const scheduleAnnouncement = (control: HTMLInputElement) => {
-			const existingTimer = timers.get(control);
-			if (existingTimer !== undefined) {
-				window.clearTimeout(existingTimer);
-			}
-			const timer = window.setTimeout(() => {
-				const { invalid, message } = syncState(control);
-				if (invalid && message) {
-					announcementToggle = !announcementToggle;
-					liveAnnouncement = announcementToggle ? message : `${message}\u00A0`;
+		return watchFieldValidity(formNode, {
+			onstate: (control, invalid) => {
+				if (control.name === 'name') {
+					nameInvalid = invalid;
 				}
-			}, 500);
-			timers.set(control, timer);
-		};
-
-		const handleInput = (event: Event) => {
-			const target = event.currentTarget;
-			if (!(target instanceof HTMLInputElement)) {
-				return;
+			},
+			announce: (message) => {
+				liveAnnouncement = message;
 			}
-			if (target.value.length > 0) {
-				dirtyFields.add(target);
-			}
-			syncState(target);
-		};
-
-		const handleBlurOrChange = (event: Event) => {
-			const target = event.currentTarget;
-			if (!(target instanceof HTMLInputElement)) {
-				return;
-			}
-			dirtyFields.add(target);
-			syncState(target);
-			scheduleAnnouncement(target);
-		};
-
-		const handleInvalid = (event: Event) => {
-			const target = event.target;
-			if (!(target instanceof HTMLInputElement)) {
-				return;
-			}
-			dirtyFields.add(target);
-			syncState(target);
-		};
-
-		for (const control of controls) {
-			control.setAttribute('aria-invalid', 'false');
-			control.addEventListener('input', handleInput);
-			control.addEventListener('blur', handleBlurOrChange);
-			control.addEventListener('change', handleBlurOrChange);
-		}
-		formNode.addEventListener('invalid', handleInvalid, true);
-
-		return () => {
-			for (const control of controls) {
-				const timer = timers.get(control);
-				if (timer !== undefined) {
-					window.clearTimeout(timer);
-				}
-				control.removeEventListener('input', handleInput);
-				control.removeEventListener('blur', handleBlurOrChange);
-				control.removeEventListener('change', handleBlurOrChange);
-			}
-			formNode.removeEventListener('invalid', handleInvalid, true);
-		};
+		});
 	});
 
 	async function performCopy(text: string): Promise<void> {
@@ -433,7 +322,7 @@
 		</header>
 
 		{#if data.apiKeys.length === 0}
-			<p class="empty-state">{t('apiKeys.empty')}</p>
+			<EmptyState size="sm" inset icon={KeyRound} title={t('apiKeys.empty')} />
 		{:else}
 			<ul class="key-list" role="list">
 				{#each data.apiKeys as key (key.id)}
@@ -732,12 +621,6 @@
 	.toolbar-count {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
-	}
-
-	.empty-state {
-		padding: var(--space-5) var(--space-4);
-		font: var(--type-hint);
 		color: var(--muted-foreground);
 	}
 

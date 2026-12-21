@@ -586,14 +586,164 @@
 		container-name: share-card;
 	}
 
-	.empty-state-box {
-		display: grid;
-		justify-items: start;
-		gap: var(--space-3);
-		padding: var(--space-5);
-		color: var(--foreground);
-		border: 1px dashed var(--border);
-		border-radius: 12px;
+	/* Data tables (izgah-ui-v6.md §2: one table style) ---------------------
+	 * A panel holds a .table-toolbar, a focusable .table-wrapper (the container) and an optional
+	 * .table-footer. Under 640 px of container width rows stack into labelled cards: the page sets
+	 * each column's label with style:--label-N on the table. Tables tune themselves with
+	 * --table-cell-align, --table-cell-pad, --table-label-width and --table-stack-align. */
+	.table-toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border-block-end: 1px solid var(--border);
+	}
+
+	.table-toolbar h2 {
+		margin: 0;
+		font: var(--type-section);
+		letter-spacing: -0.01em;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.table-wrapper {
+		container-type: inline-size;
+		overflow-x: auto;
+		max-inline-size: 100%;
+	}
+
+	.table-wrapper:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: -2px;
+		box-shadow: none;
+	}
+
+	.table-footer {
+		padding: var(--space-3) var(--space-4);
+		border-block-start: 1px solid var(--border);
+		background: var(--card);
+	}
+
+	.data-table {
+		inline-size: 100%;
+		border-collapse: collapse;
+		text-align: start;
+	}
+
+	.data-table :is(th, td) {
+		padding: 11px var(--table-cell-pad, var(--space-4));
+		border-block-end: 1px solid var(--border);
+		text-align: start;
+		vertical-align: var(--table-cell-align, middle);
+	}
+
+	.data-table tbody tr:last-child :is(th, td) {
+		border-block-end: 0;
+	}
+
+	.data-table thead th {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 1;
+		padding-block: 9px;
+		background: var(--muted);
+		font: var(--type-micro);
+		font-weight: 600;
+		color: var(--muted-foreground);
+		white-space: nowrap;
+	}
+
+	.data-table tbody tr {
+		transition: background-color var(--dur-fast) var(--ease);
+	}
+
+	.data-table tbody tr:hover {
+		background: var(--muted);
+	}
+
+	.data-table :is(th, td).num-col {
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	.data-table th.actions-col {
+		text-align: end;
+	}
+
+	@container (width < 640px) {
+		.data-table thead {
+			display: none;
+		}
+
+		.data-table :is(tbody, tr, th, td) {
+			display: block;
+			inline-size: 100%;
+		}
+
+		.data-table tr {
+			padding: var(--space-2) 0;
+			border-block-end: 2px solid var(--border);
+		}
+
+		.data-table tbody :is(th, td) {
+			padding: var(--space-2) var(--space-4);
+			border-block-end: none;
+		}
+
+		.data-table td {
+			display: grid;
+			grid-template-columns: var(--table-label-width, 7.5rem) 1fr;
+			gap: var(--space-2);
+			align-items: var(--table-stack-align, center);
+		}
+
+		.data-table td.num-col {
+			text-align: start;
+			white-space: normal;
+		}
+
+		.data-table td::before {
+			font: var(--type-micro);
+			color: var(--muted-foreground);
+		}
+
+		/* An unset label is invalid at computed-value time, so that cell draws no ::before. */
+		.data-table td:nth-child(1)::before {
+			content: var(--label-1);
+		}
+
+		.data-table td:nth-child(2)::before {
+			content: var(--label-2);
+		}
+
+		.data-table td:nth-child(3)::before {
+			content: var(--label-3);
+		}
+
+		.data-table td:nth-child(4)::before {
+			content: var(--label-4);
+		}
+
+		.data-table td:nth-child(5)::before {
+			content: var(--label-5);
+		}
+
+		.data-table td:nth-child(6)::before {
+			content: var(--label-6);
+		}
+
+		.data-table td:nth-child(7)::before {
+			content: var(--label-7);
+		}
+	}
+
+	@media (forced-colors: active) {
+		.table-wrapper:focus-visible {
+			outline-color: CanvasText;
+		}
 	}
 
 	/* Native modal <dialog> (§3, §7.1, §8) -------------------------------- */
@@ -850,11 +1000,6 @@
 		}
 
 		:where(input, textarea, select) {
-			border-color: CanvasText;
-			box-shadow: none;
-		}
-
-		.empty-state-box {
 			border-color: CanvasText;
 			box-shadow: none;
 		}

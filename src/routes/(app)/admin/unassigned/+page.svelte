@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -43,6 +46,14 @@
 	const formatDate = formatWhen;
 </script>
 
+{#snippet firstPageAction()}
+	<a href="/admin/unassigned" class="btn btn-outline">{t('unassigned.firstPage')}</a>
+{/snippet}
+
+{#snippet createFirstAction()}
+	<a href="/admin/sections" class="btn btn-outline">{t('unassigned.createFirst')}</a>
+{/snippet}
+
 <svelte:head>
 	<title>{pageTitle(t('unassigned.title'))}</title>
 </svelte:head>
@@ -69,12 +80,13 @@
 
 	{#if data.items.length === 0}
 		<section class="panel">
-			<p class="empty-state">{t('unassigned.empty')}</p>
-			{#if data.hasActiveCursor}
-				<p class="empty-actions">
-					<a href="/admin/unassigned" class="btn btn-outline">{t('unassigned.firstPage')}</a>
-				</p>
-			{/if}
+			<EmptyState
+				size="sm"
+				inset
+				icon={CircleCheck}
+				title={t('unassigned.empty')}
+				action={data.hasActiveCursor ? firstPageAction : undefined}
+			/>
 		</section>
 	{:else}
 		<form
@@ -96,9 +108,13 @@
 			<section class="panel" aria-labelledby="target-sections-heading">
 				<h2 id="target-sections-heading">{t('unassigned.targets')}</h2>
 				{#if data.sections.length === 0}
-					<p class="empty-state">
-						<a href="/admin/sections">{t('unassigned.createFirst')}</a>
-					</p>
+					<EmptyState
+						size="sm"
+						inset
+						icon={FolderOpen}
+						title={t('share.noSections')}
+						action={createFirstAction}
+					/>
 				{:else}
 					<fieldset class="sections-fieldset">
 						<legend class="visually-hidden">{t('unassigned.pickSections')}</legend>
@@ -164,7 +180,7 @@
 					class="table-wrapper"
 				>
 					<table
-						class="responsive-unassigned-table"
+						class="data-table responsive-unassigned-table"
 						style:--label-1={cssText(t('table.select'))}
 						style:--label-3={cssText(t('table.sharer'))}
 						style:--label-4={cssText(t('table.channel'))}
@@ -286,8 +302,7 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.panel h2,
-	.table-toolbar h2 {
+	.panel h2 {
 		margin: 0;
 		font: var(--type-section);
 		letter-spacing: -0.01em;
@@ -354,77 +369,14 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.table-toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: 1px solid var(--border);
-	}
-
 	.table-summary {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
 		color: var(--link);
 	}
 
-	.table-wrapper {
-		container-type: inline-size;
-		overflow-x: auto;
-		max-inline-size: 100%;
-	}
-
-	.table-wrapper:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: -2px;
-		box-shadow: none;
-	}
-
-	.table-footer {
-		padding: var(--space-3) var(--space-4);
-		border-block-start: 1px solid var(--border);
-		background: var(--card);
-	}
-
 	.responsive-unassigned-table {
-		width: 100%;
-		border-collapse: collapse;
-		text-align: start;
-	}
-
-	.responsive-unassigned-table th,
-	.responsive-unassigned-table td {
-		padding: 11px var(--space-4);
-		border-block-end: 1px solid var(--border);
-		text-align: start;
-		vertical-align: top;
-	}
-
-	.responsive-unassigned-table tbody tr:last-child th,
-	.responsive-unassigned-table tbody tr:last-child td {
-		border-block-end: 0;
-	}
-
-	.responsive-unassigned-table thead th {
-		background: var(--muted);
-		font: var(--type-micro);
-		font-weight: 600;
-		color: var(--muted-foreground);
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		white-space: nowrap;
-		padding-block: 9px;
-	}
-
-	.responsive-unassigned-table tbody tr {
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.responsive-unassigned-table tbody tr:hover {
-		background: var(--muted);
+		--table-cell-align: top;
 	}
 
 	.share-title-stack {
@@ -462,35 +414,17 @@
 		color: var(--muted-foreground);
 	}
 
-	.responsive-unassigned-table th.num-col,
-	.responsive-unassigned-table td.num-col {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-	}
-
 	.date-cell {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
 		color: var(--muted-foreground);
 	}
 
-	.pagination-row,
-	.empty-actions {
+	.pagination-row {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin: 0;
-	}
-
-	.empty-state {
-		margin: 0;
-		padding: var(--space-5) var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--muted);
-		font: var(--type-ui);
-		color: var(--muted-foreground);
 	}
 
 	@media (pointer: coarse) {
@@ -504,68 +438,6 @@
 		}
 	}
 
-	@container (width < 640px) {
-		.responsive-unassigned-table thead {
-			display: none;
-		}
-
-		.responsive-unassigned-table tbody,
-		.responsive-unassigned-table tr,
-		.responsive-unassigned-table th,
-		.responsive-unassigned-table td {
-			display: block;
-			width: 100%;
-		}
-
-		.responsive-unassigned-table tr {
-			border-block-end: 2px solid var(--border);
-			padding: var(--space-2) 0;
-		}
-
-		.responsive-unassigned-table tbody th,
-		.responsive-unassigned-table tbody td {
-			border-block-end: none;
-			padding: var(--space-2) var(--space-4);
-		}
-
-		.responsive-unassigned-table td {
-			display: grid;
-			grid-template-columns: 7.5rem 1fr;
-			gap: var(--space-2);
-			align-items: center;
-		}
-
-		.responsive-unassigned-table td.num-col {
-			text-align: start;
-		}
-
-		.responsive-unassigned-table td::before {
-			font: var(--type-micro);
-			color: var(--muted-foreground);
-		}
-
-		.responsive-unassigned-table td:nth-child(1)::before {
-			content: var(--label-1);
-		}
-
-		.responsive-unassigned-table td:nth-child(3)::before {
-			content: var(--label-3);
-		}
-
-		.responsive-unassigned-table td:nth-child(4)::before {
-			content: var(--label-4);
-		}
-
-		.responsive-unassigned-table td:nth-child(5)::before {
-			content: var(--label-5);
-		}
-	}
-
-	@media (forced-colors: active) {
-		.table-wrapper:focus-visible {
-			outline-color: CanvasText;
-		}
-	}
 	.share-suggestions {
 		display: flex;
 		flex-wrap: wrap;

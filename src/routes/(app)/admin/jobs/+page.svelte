@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -78,14 +80,12 @@
 		</div>
 
 		{#if data.deadJobs.length === 0}
-			<div class="empty-wrap">
-				<p class="empty-state">{t('jobs.empty')}</p>
-			</div>
+			<EmptyState size="sm" inset icon={CircleCheck} title={t('jobs.empty')} />
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div tabindex="0" role="region" aria-labelledby="dead-jobs-heading" class="table-wrapper">
 				<table
-					class="responsive-jobs-table"
+					class="data-table responsive-jobs-table"
 					style:--label-2={cssText(t('table.attempts'))}
 					style:--label-3={cssText(t('table.error'))}
 					style:--label-4={cssText(t('table.updated'))}
@@ -178,76 +178,8 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.table-toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: 1px solid var(--border);
-	}
-
-	.table-toolbar h2 {
-		margin: 0;
-		font: var(--type-section);
-		letter-spacing: -0.01em;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.empty-wrap {
-		padding: var(--space-4);
-	}
-
-	.table-wrapper {
-		container-type: inline-size;
-		overflow-x: auto;
-		max-inline-size: 100%;
-	}
-
-	.table-wrapper:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: -2px;
-		box-shadow: none;
-	}
-
 	.responsive-jobs-table {
-		width: 100%;
-		border-collapse: collapse;
-		text-align: start;
-	}
-
-	.responsive-jobs-table th,
-	.responsive-jobs-table td {
-		padding: 11px var(--space-4);
-		border-block-end: 1px solid var(--border);
-		text-align: start;
-		vertical-align: top;
-	}
-
-	.responsive-jobs-table tbody tr:last-child th,
-	.responsive-jobs-table tbody tr:last-child td {
-		border-block-end: 0;
-	}
-
-	.responsive-jobs-table thead th {
-		background: var(--muted);
-		font: var(--type-micro);
-		font-weight: 600;
-		color: var(--muted-foreground);
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		white-space: nowrap;
-		padding-block: 9px;
-	}
-
-	.responsive-jobs-table tbody tr {
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.responsive-jobs-table tbody tr:hover {
-		background: var(--muted);
+		--table-cell-align: top;
 	}
 
 	.job-url-stack {
@@ -275,20 +207,9 @@
 		overflow-wrap: anywhere;
 	}
 
-	.responsive-jobs-table th.num-col,
-	.responsive-jobs-table td.num-col {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-	}
-
 	.responsive-jobs-table tbody td.num-col {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
-	}
-
-	.responsive-jobs-table th.actions-col {
-		text-align: end;
 	}
 
 	.row-actions {
@@ -323,80 +244,9 @@
 		color: var(--muted-foreground);
 	}
 
-	.empty-state {
-		margin: 0;
-		padding: var(--space-5) var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--muted);
-		font: var(--type-ui);
-		color: var(--muted-foreground);
-	}
-
 	@container (width < 640px) {
-		.responsive-jobs-table thead {
-			display: none;
-		}
-
-		.responsive-jobs-table tbody,
-		.responsive-jobs-table tr,
-		.responsive-jobs-table th,
-		.responsive-jobs-table td {
-			display: block;
-			width: 100%;
-		}
-
-		.responsive-jobs-table tr {
-			border-block-end: 2px solid var(--border);
-			padding: var(--space-2) 0;
-		}
-
-		.responsive-jobs-table tbody th,
-		.responsive-jobs-table tbody td {
-			border-block-end: none;
-			padding: var(--space-2) var(--space-4);
-		}
-
-		.responsive-jobs-table td {
-			display: grid;
-			grid-template-columns: 7.5rem 1fr;
-			gap: var(--space-2);
-			align-items: center;
-		}
-
-		.responsive-jobs-table td.num-col {
-			text-align: start;
-		}
-
-		.responsive-jobs-table td::before {
-			font: var(--type-micro);
-			color: var(--muted-foreground);
-		}
-
-		.responsive-jobs-table td:nth-child(2)::before {
-			content: var(--label-2);
-		}
-
-		.responsive-jobs-table td:nth-child(3)::before {
-			content: var(--label-3);
-		}
-
-		.responsive-jobs-table td:nth-child(4)::before {
-			content: var(--label-4);
-		}
-
-		.responsive-jobs-table td:nth-child(5)::before {
-			content: var(--label-5);
-		}
-
 		.row-actions {
 			justify-content: flex-start;
-		}
-	}
-
-	@media (forced-colors: active) {
-		.table-wrapper:focus-visible {
-			outline-color: CanvasText;
 		}
 	}
 </style>

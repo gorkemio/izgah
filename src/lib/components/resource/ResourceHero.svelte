@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
-	import { watchImageError } from '#lib/client/image-error.ts';
+	import MediaFrame from '#lib/components/media/MediaFrame.svelte';
+	import SiteIcon from '#lib/components/media/SiteIcon.svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { toasts } from '#lib/client/toast.svelte.ts';
@@ -54,27 +55,6 @@
 	} = $props();
 
 	let imgFailed = $state(false);
-	let thumbnailEl = $state<HTMLImageElement | null>(null);
-	$effect(() => {
-		const img = thumbnailEl;
-		if (!img) {
-			return;
-		}
-		return watchImageError(img, () => {
-			imgFailed = true;
-		});
-	});
-	let iconFailed = $state(false);
-	let iconEl = $state<HTMLImageElement | null>(null);
-	$effect(() => {
-		const img = iconEl;
-		if (!img) {
-			return;
-		}
-		return watchImageError(img, () => {
-			iconFailed = true;
-		});
-	});
 	let lastAssetKey: string | null = null;
 	$effect.pre(() => {
 		if (resource.thumbnailAssetKey !== lastAssetKey) {
@@ -85,7 +65,6 @@
 
 	const showThumbnail = $derived(Boolean(resource.thumbnailAssetKey && !imgFailed));
 	const facts = $derived(resourceFacts(resource));
-	const siteInitial = $derived((resource.domain[0] ?? '?').toLocaleUpperCase('tr'));
 	const title = $derived(resource.title || resource.canonicalUrl);
 
 	// Optimistic, idempotent like (izgah-ui-v2 §8.6): send the desired state, apply the result.
@@ -169,24 +148,7 @@
 <article class="resource-hero grid gap-4" class:has-thumbnail={showThumbnail}>
 	<div class="grid min-w-0 gap-2.5">
 		<p class="hero-kunye flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
-			{#if resource.siteIconAssetKey && !iconFailed}
-				<img
-					class="size-4 shrink-0 rounded-[4px] bg-muted object-contain"
-					src={`/media/thumbnails/${encodeURIComponent(resource.siteIconAssetKey)}`}
-					alt=""
-					width="16"
-					height="16"
-					decoding="async"
-					bind:this={iconEl}
-				/>
-			{:else}
-				<span
-					class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-muted text-[9px] font-semibold uppercase"
-					aria-hidden="true"
-				>
-					{siteInitial}
-				</span>
-			{/if}
+			<SiteIcon domain={resource.domain} assetKey={resource.siteIconAssetKey ?? null} />
 			<span class="min-w-0 truncate tabular-nums">
 				{facts.join(' · ')}
 				{#if originalShareDeleted}
@@ -204,22 +166,21 @@
 	</div>
 
 	{#if showThumbnail && resource.thumbnailAssetKey}
-		<div
-			class="hero-media aspect-[1200/630] overflow-hidden rounded-xl bg-muted ring-1 ring-hairline"
+		<MediaFrame
+			class="hero-media rounded-xl"
+			imgClass="hero-thumbnail"
+			ratio="1200 / 630"
 			style="view-transition-name: resource-cover-{resource.id}"
-		>
-			<img
-				class="hero-thumbnail size-full object-cover"
-				src={`/media/thumbnails/${encodeURIComponent(resource.thumbnailAssetKey)}`}
-				alt={t('resource.imageAlt', { title: resource.title || resource.domain })}
-				width={resource.thumbnailWidth ?? 1200}
-				height={resource.thumbnailHeight ?? 630}
-				loading="eager"
-				fetchpriority="high"
-				decoding="async"
-				bind:this={thumbnailEl}
-			/>
-		</div>
+			src={`/media/thumbnails/${encodeURIComponent(resource.thumbnailAssetKey)}`}
+			alt={t('resource.imageAlt', { title: resource.title || resource.domain })}
+			width={resource.thumbnailWidth ?? 1200}
+			height={resource.thumbnailHeight ?? 630}
+			loading="eager"
+			fetchpriority="high"
+			onfail={() => {
+				imgFailed = true;
+			}}
+		/>
 	{/if}
 
 	{#if resource.description}

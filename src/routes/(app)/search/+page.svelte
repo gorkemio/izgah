@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import { formatNumber, t } from '#lib/i18n/index.ts';
 	import { instanceName, pageTitle } from '#lib/instance.ts';
 	import { untrack } from 'svelte';
@@ -103,6 +104,15 @@
 	const codeClass =
 		'rounded-md border border-hairline bg-muted px-1.5 py-px font-mono text-[0.85em] text-foreground';
 </script>
+
+{#snippet searchAllAction()}
+	<a
+		href={buildSearchUrl({ q: data.query, sectionId: null, type: null })}
+		class={buttonVariants({ variant: 'outline', size: 'sm' })}
+	>
+		{t('search.searchAllUnfiltered', { name: instanceName() })}
+	</a>
+{/snippet}
 
 <svelte:head>
 	<title
@@ -214,44 +224,46 @@
 	</search>
 
 	{#if !data.executed}
-		<div class="search-empty grid gap-4 rounded-xl border border-dashed p-6">
-			<h2 class="text-[15px] font-semibold">{t('search.emptyHeading')}</h2>
-			<ul class="tips grid gap-2 text-[13.5px] text-muted-foreground" role="list">
-				<li>{t('search.tipNotes')} <code class={codeClass}>{t('search.tipNotesExample')}</code></li>
-				<li>{t('search.tipForms')} <code class={codeClass}>{t('search.tipFormsExample')}</code></li>
-				<li>{t('search.tipUrl')} <code class={codeClass}>sveltejs/kit</code></li>
-				<li>{t('search.tipQuotes')} <code class={codeClass}>"local first" -react</code></li>
-			</ul>
-			<p class="kbd-hint inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-				<Kbd>/</Kbd>
-				{t('search.slashHint')}
-			</p>
-		</div>
-	{:else if data.items.length === 0}
-		<div
-			class="search-empty grid justify-items-start gap-3 rounded-xl border border-dashed p-6"
-			role="status"
+		<EmptyState
+			class="search-empty"
+			icon={SearchIcon}
+			headingLevel={2}
+			title={t('search.emptyHeading')}
 		>
-			<SearchX class="size-5 text-muted-foreground" aria-hidden="true" />
-			<h2 class="text-[15px] font-semibold">{t('search.noResults')}</h2>
-			<p class="text-[14px] text-muted-foreground">
-				{activeSectionObj
-					? t('search.noMatchInSection', { query: data.query, section: activeSectionObj.name })
-					: t('search.noMatch', { query: data.query })}
-			</p>
+			<div class="grid gap-4">
+				<ul class="tips grid gap-2 text-[13.5px] text-muted-foreground" role="list">
+					<li>
+						{t('search.tipNotes')} <code class={codeClass}>{t('search.tipNotesExample')}</code>
+					</li>
+					<li>
+						{t('search.tipForms')} <code class={codeClass}>{t('search.tipFormsExample')}</code>
+					</li>
+					<li>{t('search.tipUrl')} <code class={codeClass}>sveltejs/kit</code></li>
+					<li>{t('search.tipQuotes')} <code class={codeClass}>"local first" -react</code></li>
+				</ul>
+				<p class="kbd-hint inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+					<Kbd>/</Kbd>
+					{t('search.slashHint')}
+				</p>
+			</div>
+		</EmptyState>
+	{:else if data.items.length === 0}
+		<EmptyState
+			class="search-empty"
+			role="status"
+			icon={SearchX}
+			headingLevel={2}
+			title={t('search.noResults')}
+			description={activeSectionObj
+				? t('search.noMatchInSection', { query: data.query, section: activeSectionObj.name })
+				: t('search.noMatch', { query: data.query })}
+			action={activeSectionObj || data.contentType ? searchAllAction : undefined}
+		>
 			<ul class="tips grid list-disc gap-1.5 ps-5 text-[13.5px] text-muted-foreground" role="list">
 				<li>{t('search.tipShorter')}</li>
 				<li>{t('search.tipOwnerRepo')}</li>
 			</ul>
-			{#if activeSectionObj || data.contentType}
-				<a
-					href={buildSearchUrl({ q: data.query, sectionId: null, type: null })}
-					class={buttonVariants({ variant: 'outline', size: 'sm' })}
-				>
-					{t('search.searchAllUnfiltered', { name: instanceName() })}
-				</a>
-			{/if}
-		</div>
+		</EmptyState>
 	{:else}
 		<p
 			class="search-summary flex flex-wrap items-baseline gap-x-1.5 border-b border-hairline pb-3 text-[13px] text-muted-foreground tabular-nums"

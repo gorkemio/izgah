@@ -1,4 +1,7 @@
 <script lang="ts">
+	import DialogHeader from '#lib/components/platform/DialogHeader.svelte';
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { flushSync, untrack } from 'svelte';
@@ -332,9 +335,7 @@
 		</div>
 
 		{#if orderedSections.length === 0}
-			<div class="empty-wrap">
-				<p class="empty-state">{t('share.noSections')}</p>
-			</div>
+			<EmptyState size="sm" inset icon={FolderOpen} title={t('share.noSections')} />
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div
@@ -344,7 +345,7 @@
 				class="table-wrapper"
 			>
 				<table
-					class="responsive-sections-table"
+					class="data-table responsive-sections-table"
 					style:--label-2={cssText(t('table.slug'))}
 					style:--label-3={cssText(t('table.shares'))}
 					style:--label-4={cssText(t('table.order'))}
@@ -527,17 +528,12 @@
 >
 	{#snippet children({ closeNow, requestClose })}
 		<div class="dialog-panel">
-			<div class="dialog-header">
-				<h2 id="edit-section-dialog-title">{t('sectionsAdmin.editTitle')}</h2>
-				<button
-					type="button"
-					class="btn btn-ghost btn-sm"
-					onclick={() => requestClose()}
-					aria-label={t('common.close')}
-				>
-					{t('common.close')}
-				</button>
-			</div>
+			<DialogHeader
+				class="mb-0"
+				titleId="edit-section-dialog-title"
+				title={t('sectionsAdmin.editTitle')}
+				onclose={() => requestClose()}
+			/>
 
 			<form
 				method="POST"
@@ -615,17 +611,12 @@
 >
 	{#snippet children({ closeNow })}
 		<div class="dialog-panel">
-			<div class="dialog-header">
-				<h2 id="delete-section-dialog-title">{t('sectionsAdmin.deleteTitle')}</h2>
-				<button
-					type="button"
-					class="btn btn-ghost btn-sm"
-					onclick={() => closeNow()}
-					aria-label={t('common.close')}
-				>
-					{t('common.close')}
-				</button>
-			</div>
+			<DialogHeader
+				class="mb-0"
+				titleId="delete-section-dialog-title"
+				title={t('sectionsAdmin.deleteTitle')}
+				onclose={() => closeNow()}
+			/>
 
 			{#if (deleteTarget?.exclusiveSilentShareCount ?? 0) > 0}
 				<div class="conflict-box" role="alert">
@@ -747,9 +738,7 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.panel h2,
-	.table-toolbar h2,
-	.dialog-header h2 {
+	.panel h2 {
 		margin: 0;
 		font: var(--type-section);
 		letter-spacing: -0.01em;
@@ -781,71 +770,6 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.table-toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: 1px solid var(--border);
-	}
-
-	.empty-wrap {
-		padding: var(--space-4);
-	}
-
-	.table-wrapper {
-		container-type: inline-size;
-		overflow-x: auto;
-		max-inline-size: 100%;
-	}
-
-	.table-wrapper:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: -2px;
-		box-shadow: none;
-	}
-
-	.responsive-sections-table {
-		width: 100%;
-		border-collapse: collapse;
-		text-align: start;
-	}
-
-	.responsive-sections-table th,
-	.responsive-sections-table td {
-		padding: 11px var(--space-4);
-		border-block-end: 1px solid var(--border);
-		text-align: start;
-		vertical-align: middle;
-	}
-
-	.responsive-sections-table tbody tr:last-child th,
-	.responsive-sections-table tbody tr:last-child td {
-		border-block-end: 0;
-	}
-
-	.responsive-sections-table thead th {
-		background: var(--muted);
-		font: var(--type-micro);
-		font-weight: 600;
-		color: var(--muted-foreground);
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		white-space: nowrap;
-		padding-block: 9px;
-	}
-
-	.responsive-sections-table tbody tr {
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.responsive-sections-table tbody tr:hover {
-		background: var(--muted);
-	}
-
 	.section-name-stack {
 		display: flex;
 		flex-direction: column;
@@ -868,16 +792,6 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--muted-foreground);
 		white-space: nowrap;
-	}
-
-	.responsive-sections-table th.num-col,
-	.responsive-sections-table td.num-col {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.responsive-sections-table th.actions-col {
-		text-align: end;
 	}
 
 	.shares-cell {
@@ -912,73 +826,7 @@
 		gap: var(--space-1);
 	}
 
-	.empty-state {
-		margin: 0;
-		padding: var(--space-5) var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--muted);
-		font: var(--type-ui);
-		color: var(--muted-foreground);
-	}
-
 	@container (width < 640px) {
-		.responsive-sections-table thead {
-			display: none;
-		}
-
-		.responsive-sections-table tbody,
-		.responsive-sections-table tr,
-		.responsive-sections-table th,
-		.responsive-sections-table td {
-			display: block;
-			width: 100%;
-		}
-
-		.responsive-sections-table tr {
-			border-block-end: 2px solid var(--border);
-			padding: var(--space-2) 0;
-		}
-
-		.responsive-sections-table tbody th,
-		.responsive-sections-table tbody td {
-			border-block-end: none;
-			padding: var(--space-2) var(--space-4);
-		}
-
-		.responsive-sections-table td {
-			display: grid;
-			grid-template-columns: 7.5rem 1fr;
-			gap: var(--space-2);
-			align-items: center;
-		}
-
-		.responsive-sections-table td.num-col {
-			text-align: start;
-			white-space: normal;
-		}
-
-		.responsive-sections-table td::before {
-			font: var(--type-micro);
-			color: var(--muted-foreground);
-		}
-
-		.responsive-sections-table td:nth-child(2)::before {
-			content: var(--label-2);
-		}
-
-		.responsive-sections-table td:nth-child(3)::before {
-			content: var(--label-3);
-		}
-
-		.responsive-sections-table td:nth-child(4)::before {
-			content: var(--label-4);
-		}
-
-		.responsive-sections-table td:nth-child(5)::before {
-			content: var(--label-5);
-		}
-
 		.sort-controls,
 		.row-actions {
 			justify-content: flex-start;
@@ -991,13 +839,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.dialog-header {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-3);
 	}
 
 	.dialog-desc {
@@ -1043,11 +884,5 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-2);
-	}
-
-	@media (forced-colors: active) {
-		.table-wrapper:focus-visible {
-			outline-color: CanvasText;
-		}
 	}
 </style>

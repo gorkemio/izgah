@@ -2,7 +2,7 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { preloadData } from '$app/navigation';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { watchImageError } from '#lib/client/image-error.ts';
+	import MediaFrame from '#lib/components/media/MediaFrame.svelte';
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
@@ -90,7 +90,6 @@
 	let docked = $state(false);
 
 	let dialogEl = $state<HTMLDialogElement | null>(null);
-	let coverImgEl = $state<HTMLImageElement | null>(null);
 	let imgFailed = $state(false);
 
 	let status = $state<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -106,16 +105,6 @@
 	const showThumbnail = $derived(Boolean(resource?.thumbnailAssetKey && !imgFailed));
 	const recentComments = $derived(detail ? detail.comments.slice(-5) : []);
 	const hasHiddenComments = $derived(detail ? detail.comments.length > 5 : false);
-
-	$effect(() => {
-		const img = coverImgEl;
-		if (!img) {
-			return;
-		}
-		return watchImageError(img, () => {
-			imgFailed = true;
-		});
-	});
 
 	$effect(() => {
 		const el = dialogEl;
@@ -300,17 +289,17 @@
 				</h2>
 
 				{#if showThumbnail && resource.thumbnailAssetKey}
-					<div class="aspect-[1200/630] overflow-hidden rounded-lg bg-muted ring-1 ring-hairline">
-						<img
-							bind:this={coverImgEl}
-							class="size-full object-cover"
-							src="/media/thumbnails/{encodeURIComponent(resource.thumbnailAssetKey)}"
-							alt=""
-							width={resource.thumbnailWidth ?? 1200}
-							height={resource.thumbnailHeight ?? 630}
-							decoding="async"
-						/>
-					</div>
+					<MediaFrame
+						class="rounded-lg"
+						ratio="1200 / 630"
+						src="/media/thumbnails/{encodeURIComponent(resource.thumbnailAssetKey)}"
+						width={resource.thumbnailWidth ?? 1200}
+						height={resource.thumbnailHeight ?? 630}
+						loading="eager"
+						onfail={() => {
+							imgFailed = true;
+						}}
+					/>
 				{/if}
 
 				{#if resource.description}
