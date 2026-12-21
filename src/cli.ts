@@ -37,6 +37,7 @@ export interface CliIo {
 const CLI_USAGE = `Usage:
   create-admin --email <email> --name "<full name>"
   reset-admin --email <email>
+  media:backfill [--batch <n>]
 `;
 
 function resolveCliOrigin(originOverride?: string | null): string | null {
@@ -61,6 +62,44 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
 	}
 }
 
+/** Colour, placeholder and narrower copies for images stored before UI v6 (izgah-ui-v6.md §9). */
+async function runMediaBackfill(
+	args: string[],
+	stdout: (text: string) => void,
+	stderr: (text: string) => void
+): Promise<number> {
+	let batchSize = 50;
+	try {
+		const { values } = parseArgs({
+			args,
+			options: { batch: { type: 'string' } },
+			allowPositionals: false,
+			strict: true
+		});
+		if (values.batch !== undefined) {
+			batchSize = Number(values.batch);
+			if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
+				throw new Error('--batch must be a whole number from 1 to 500.');
+			}
+		}
+	} catch (error) {
+		stderr(`${error instanceof Error ? error.message : String(error)}\n${CLI_USAGE}`);
+		return 1;
+	}
+
+	dbClientPromise ??= import('#lib/server/db/client.ts');
+	await dbClientPromise;
+	const { backfillMediaColours } = await import('#lib/server/media/backfill.ts');
+	const result = await backfillMediaColours({
+		batchSize,
+		onProgress: (done) => stdout(`… ${done} images updated\n`)
+	});
+	stdout(
+		`Media backfill finished: ${result.updated} updated, ${result.missing} missing files, ${result.failed} failed.\n`
+	);
+	return result.failed > 0 ? 1 : 0;
+}
+
 async function executeCliCommand(argv: string[], io: CliIo = {}): Promise<number> {
 	const stdout = io.stdout ?? ((text: string) => process.stdout.write(text));
 	const stderr = io.stderr ?? ((text: string) => process.stderr.write(text));
@@ -70,6 +109,10 @@ async function executeCliCommand(argv: string[], io: CliIo = {}): Promise<number
 	if (!command || command === '--help' || command === '-h') {
 		stdout(CLI_USAGE);
 		return command ? 0 : 1;
+	}
+
+	if (command === 'media:backfill') {
+		return runMediaBackfill(restArgs, stdout, stderr);
 	}
 
 	if (command !== 'create-admin' && command !== 'reset-admin') {
