@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogHeader from '#lib/components/platform/DialogHeader.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
 	import type { ShortcutPreference } from '#lib/client/shortcuts.svelte.ts';
@@ -34,12 +35,12 @@
 <Dialog bind:open id="keyboard-help-dialog" {titleId} closedby="any">
 	{#snippet children({ requestClose })}
 		<div class="help">
-			<header class="help-head">
-				<h2 id={titleId}>{t('help.title')}</h2>
-				<button type="button" class="btn btn-ghost btn-sm" onclick={() => requestClose('cancel')}>
-					{t('common.close')}
-				</button>
-			</header>
+			<DialogHeader
+				class="mb-0"
+				{titleId}
+				title={t('help.title')}
+				onclose={() => requestClose('cancel')}
+			/>
 
 			<table class="keys">
 				<caption class="visually-hidden">{t('help.alwaysCaption')}</caption>
@@ -106,21 +107,6 @@
 	.help {
 		display: grid;
 		gap: var(--space-4);
-	}
-
-	.help-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		padding-block-end: var(--space-3);
-		border-block-end: 1px solid var(--border);
-	}
-
-	.help-head h2 {
-		font: var(--type-section);
-		font-size: 1.0625rem;
-		color: var(--foreground);
 	}
 
 	.single-key-block {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { watchFieldValidity } from '#lib/client/field-validity.ts';
 	import { t } from '#lib/i18n/index.ts';
 	import { instanceName, pageTitle } from '#lib/instance.ts';
 	import AuthLayout from '#lib/components/auth/AuthLayout.svelte';
@@ -13,7 +14,6 @@
 	let nameInvalid = $state(false);
 	let passwordInvalid = $state(false);
 	let liveAnnouncement = $state('');
-	let announcementToggle = false;
 
 	const tokenGone = $derived(Boolean(form && 'tokenGone' in form && form.tokenGone));
 	// Bound (not a one-way `value`) so a name typed before hydration is kept, not reset.
@@ -21,139 +21,23 @@
 		form && 'name' in form && typeof form.name === 'string' ? form.name : data.user.name
 	);
 
-	function isControlUserInvalid(
-		control: HTMLInputElement,
-		supportsUserInvalid: boolean,
-		dirtyFields: WeakSet<HTMLInputElement>
-	): boolean {
-		if (control.readOnly) {
-			return false;
-		}
-		if (supportsUserInvalid) {
-			try {
-				return control.matches(':user-invalid');
-			} catch {
-				return dirtyFields.has(control) && !control.validity.valid;
-			}
-		}
-		return dirtyFields.has(control) && !control.validity.valid;
-	}
-
-	function syncControlAccessibility(
-		control: HTMLInputElement,
-		supportsUserInvalid: boolean,
-		dirtyFields: WeakSet<HTMLInputElement>
-	): { invalid: boolean; message: string } {
-		const invalid = isControlUserInvalid(control, supportsUserInvalid, dirtyFields);
-		if (!supportsUserInvalid) {
-			control.classList.toggle('user-invalid-fallback', invalid);
-		}
-		control.setAttribute('aria-invalid', invalid ? 'true' : 'false');
-
-		const hintId = control.dataset.hint;
-		const errorId = control.dataset.error;
-		const describedBy = [hintId, ...(invalid && errorId ? [errorId] : [])].filter(Boolean);
-		if (describedBy.length > 0) {
-			control.setAttribute('aria-describedby', describedBy.join(' '));
-		} else {
-			control.removeAttribute('aria-describedby');
-		}
-
-		let message = '';
-		if (invalid && errorId) {
-			const errorEl = document.getElementById(errorId);
-			message = errorEl?.dataset.message ?? '';
-		}
-		return { invalid, message };
-	}
-
 	$effect(() => {
 		const formNode = formEl;
 		if (!formNode) {
 			return;
 		}
-
-		const supportsUserInvalid =
-			typeof CSS !== 'undefined' && CSS.supports('selector(:user-invalid)');
-		const dirtyFields = new WeakSet<HTMLInputElement>();
-		const timers = new WeakMap<HTMLInputElement, number>();
-		const controls = Array.from(formNode.querySelectorAll<HTMLInputElement>('input[data-error]'));
-
-		const syncState = (control: HTMLInputElement) => {
-			const result = syncControlAccessibility(control, supportsUserInvalid, dirtyFields);
-			if (control.name === 'name') {
-				nameInvalid = result.invalid;
-			} else if (control.name === 'password') {
-				passwordInvalid = result.invalid;
-			}
-			return result;
-		};
-
-		const scheduleAnnouncement = (control: HTMLInputElement) => {
-			const existingTimer = timers.get(control);
-			if (existingTimer !== undefined) {
-				window.clearTimeout(existingTimer);
-			}
-			const timer = window.setTimeout(() => {
-				const { invalid, message } = syncState(control);
-				if (invalid && message) {
-					announcementToggle = !announcementToggle;
-					liveAnnouncement = announcementToggle ? message : `${message}\u00A0`;
+		return watchFieldValidity(formNode, {
+			onstate: (control, invalid) => {
+				if (control.name === 'name') {
+					nameInvalid = invalid;
+				} else if (control.name === 'password') {
+					passwordInvalid = invalid;
 				}
-			}, 500);
-			timers.set(control, timer);
-		};
-
-		const handleInput = (event: Event) => {
-			const target = event.currentTarget;
-			if (!(target instanceof HTMLInputElement)) {
-				return;
+			},
+			announce: (message) => {
+				liveAnnouncement = message;
 			}
-			if (target.value.length > 0) {
-				dirtyFields.add(target);
-			}
-			syncState(target);
-		};
-
-		const handleBlurOrChange = (event: Event) => {
-			const target = event.currentTarget;
-			if (!(target instanceof HTMLInputElement)) {
-				return;
-			}
-			dirtyFields.add(target);
-			syncState(target);
-			scheduleAnnouncement(target);
-		};
-
-		const handleInvalid = (event: Event) => {
-			const target = event.target;
-			if (!(target instanceof HTMLInputElement)) {
-				return;
-			}
-			dirtyFields.add(target);
-			syncState(target);
-		};
-
-		for (const control of controls) {
-			control.setAttribute('aria-invalid', 'false');
-			control.addEventListener('input', handleInput);
-			control.addEventListener('blur', handleBlurOrChange);
-			control.addEventListener('change', handleBlurOrChange);
-		}
-		formNode.addEventListener('invalid', handleInvalid, true);
-
-		return () => {
-			for (const control of controls) {
-				const timer = timers.get(control);
-				if (timer !== undefined) {
-					window.clearTimeout(timer);
-				}
-				control.removeEventListener('input', handleInput);
-				control.removeEventListener('blur', handleBlurOrChange);
-				control.removeEventListener('change', handleBlurOrChange);
-			}
-			formNode.removeEventListener('invalid', handleInvalid, true);
-		};
+		});
 	});
 </script>
 

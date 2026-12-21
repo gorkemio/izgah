@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import { cssText, formatNumber, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -64,7 +66,7 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div tabindex="0" role="region" aria-labelledby="rolling-windows-heading" class="table-wrapper">
 			<table
-				class="responsive-metrics-table"
+				class="data-table responsive-metrics-table"
 				style:--label-2={cssText(t('table.last7'))}
 				style:--label-3={cssText(t('table.last30'))}
 			>
@@ -164,14 +166,12 @@
 		</div>
 
 		{#if data.metrics.sectionUsage.length === 0}
-			<div class="empty-wrap">
-				<p class="empty-state">{t('share.noSections')}</p>
-			</div>
+			<EmptyState size="sm" inset icon={FolderOpen} title={t('share.noSections')} />
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div tabindex="0" role="region" aria-labelledby="section-usage-heading" class="table-wrapper">
 				<table
-					class="responsive-sections-stats-table"
+					class="data-table responsive-sections-stats-table"
 					style:--label-2={cssText(t('table.slug'))}
 					style:--label-3={cssText(t('table.last30'))}
 					style:--label-4={cssText(t('table.totalActiveShares'))}
@@ -221,83 +221,12 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.table-toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: 1px solid var(--border);
+	.responsive-metrics-table {
+		--table-label-width: 9.5rem;
 	}
 
-	.table-toolbar h2 {
-		margin: 0;
-		font: var(--type-section);
-		letter-spacing: -0.01em;
-	}
-
-	.empty-wrap {
-		padding: var(--space-4);
-	}
-
-	.table-wrapper {
-		container-type: inline-size;
-		overflow-x: auto;
-		max-inline-size: 100%;
-	}
-
-	.table-wrapper:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: -2px;
-		box-shadow: none;
-	}
-
-	.responsive-metrics-table,
 	.responsive-sections-stats-table {
-		width: 100%;
-		border-collapse: collapse;
-		text-align: start;
-	}
-
-	.responsive-metrics-table th,
-	.responsive-metrics-table td,
-	.responsive-sections-stats-table th,
-	.responsive-sections-stats-table td {
-		padding: 11px var(--space-4);
-		border-block-end: 1px solid var(--border);
-		text-align: start;
-		vertical-align: middle;
-	}
-
-	.responsive-metrics-table tbody tr:last-child th,
-	.responsive-metrics-table tbody tr:last-child td,
-	.responsive-sections-stats-table tbody tr:last-child th,
-	.responsive-sections-stats-table tbody tr:last-child td {
-		border-block-end: 0;
-	}
-
-	.responsive-metrics-table thead th,
-	.responsive-sections-stats-table thead th {
-		background: var(--muted);
-		font: var(--type-micro);
-		font-weight: 600;
-		color: var(--muted-foreground);
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		white-space: nowrap;
-		padding-block: 9px;
-	}
-
-	.responsive-metrics-table tbody tr,
-	.responsive-sections-stats-table tbody tr {
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.responsive-metrics-table tbody tr:hover,
-	.responsive-sections-stats-table tbody tr:hover {
-		background: var(--muted);
+		--table-label-width: 9.5rem;
 	}
 
 	.responsive-metrics-table tbody th,
@@ -305,15 +234,6 @@
 		font: var(--type-ui);
 		font-weight: 600;
 		color: var(--foreground);
-	}
-
-	.responsive-metrics-table th.num-col,
-	.responsive-metrics-table td.num-col,
-	.responsive-sections-stats-table th.num-col,
-	.responsive-sections-stats-table td.num-col {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 
 	.responsive-metrics-table tbody td.num-col,
@@ -327,87 +247,5 @@
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
 		color: var(--muted-foreground);
-	}
-
-	.empty-state {
-		margin: 0;
-		padding: var(--space-5) var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--muted);
-		font: var(--type-ui);
-		color: var(--muted-foreground);
-	}
-
-	@container (width < 640px) {
-		.responsive-metrics-table thead,
-		.responsive-sections-stats-table thead {
-			display: none;
-		}
-
-		.responsive-metrics-table tbody,
-		.responsive-metrics-table tr,
-		.responsive-metrics-table th,
-		.responsive-metrics-table td,
-		.responsive-sections-stats-table tbody,
-		.responsive-sections-stats-table tr,
-		.responsive-sections-stats-table th,
-		.responsive-sections-stats-table td {
-			display: block;
-			width: 100%;
-		}
-
-		.responsive-metrics-table tr,
-		.responsive-sections-stats-table tr {
-			border-block-end: 2px solid var(--border);
-			padding: var(--space-2) 0;
-		}
-
-		.responsive-metrics-table tbody th,
-		.responsive-metrics-table tbody td,
-		.responsive-sections-stats-table tbody th,
-		.responsive-sections-stats-table tbody td {
-			border-block-end: none;
-			padding: var(--space-2) var(--space-4);
-		}
-
-		.responsive-metrics-table td,
-		.responsive-sections-stats-table td {
-			display: grid;
-			grid-template-columns: 9.5rem 1fr;
-			gap: var(--space-2);
-			align-items: center;
-		}
-
-		.responsive-metrics-table td.num-col,
-		.responsive-sections-stats-table td.num-col {
-			text-align: start;
-		}
-
-		.responsive-metrics-table td::before,
-		.responsive-sections-stats-table td::before {
-			font: var(--type-micro);
-			color: var(--muted-foreground);
-		}
-
-		.responsive-metrics-table td:nth-child(2)::before,
-		.responsive-sections-stats-table td:nth-child(2)::before {
-			content: var(--label-2);
-		}
-
-		.responsive-metrics-table td:nth-child(3)::before,
-		.responsive-sections-stats-table td:nth-child(3)::before {
-			content: var(--label-3);
-		}
-
-		.responsive-sections-stats-table td:nth-child(4)::before {
-			content: var(--label-4);
-		}
-	}
-
-	@media (forced-colors: active) {
-		.table-wrapper:focus-visible {
-			outline-color: CanvasText;
-		}
 	}
 </style>

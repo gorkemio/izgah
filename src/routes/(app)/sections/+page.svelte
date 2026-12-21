@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import { t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -11,6 +12,10 @@
 
 	let { data }: { data: PageData } = $props();
 </script>
+
+{#snippet manageAction()}
+	<a class={buttonVariants({ size: 'sm' })} href="/admin/sections">{t('sections.manage')}</a>
+{/snippet}
 
 <svelte:head>
 	<title>{pageTitle(t('nav.sections'))}</title>
@@ -42,20 +47,14 @@
 	</header>
 
 	{#if data.sections.length === 0}
-		<div class="grid justify-items-start gap-3 rounded-xl border border-dashed p-6">
-			<FolderOpen class="size-5 text-muted-foreground" aria-hidden="true" />
-			<p class="text-[15px] font-semibold">{t('sections.emptyTitle')}</p>
-			<p class="text-[14px] text-muted-foreground">
-				{#if data.user.role === 'admin'}
-					{t('sections.emptyAdmin')}
-				{:else}
-					{t('sections.emptyMember')}
-				{/if}
-			</p>
-			{#if data.user.role === 'admin'}
-				<a class={buttonVariants({ size: 'sm' })} href="/admin/sections">{t('sections.manage')}</a>
-			{/if}
-		</div>
+		<EmptyState
+			icon={FolderOpen}
+			title={t('sections.emptyTitle')}
+			description={data.user.role === 'admin'
+				? t('sections.emptyAdmin')
+				: t('sections.emptyMember')}
+			action={data.user.role === 'admin' ? manageAction : undefined}
+		/>
 	{:else}
 		<ul class="section-list grid gap-3 sm:grid-cols-2" role="list">
 			{#each data.sections as section (section.id)}

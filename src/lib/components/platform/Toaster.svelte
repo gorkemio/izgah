@@ -1,6 +1,17 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
-	import { toasts, type Toast } from '#lib/client/toast.svelte.ts';
+	import { toasts, type Toast, type ToastTone } from '#lib/client/toast.svelte.ts';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleExclamationPoint from '@lucide/svelte/icons/circle-exclamation-point';
+	import Info from '@lucide/svelte/icons/info';
+	import type { LucideIcon } from '@lucide/svelte';
+
+	// An icon per tone (izgah-ui-v6.md §7); neutral messages have none.
+	const TONE_ICONS: Partial<Record<ToastTone, LucideIcon>> = {
+		success: CircleCheck,
+		error: CircleExclamationPoint,
+		info: Info
+	};
 
 	const statusToasts = $derived(toasts.items.filter((item) => item.tone !== 'error'));
 	const errorToasts = $derived(toasts.items.filter((item) => item.tone === 'error'));
@@ -23,6 +34,10 @@
 			toasts.resume(toast.id, 'focus');
 		}}
 	>
+		{#if TONE_ICONS[toast.tone]}
+			{@const Icon = TONE_ICONS[toast.tone]!}
+			<Icon class="toast-icon" aria-hidden="true" />
+		{/if}
 		<span class="toast-message">{toast.message}</span>
 		{#if toast.action && 'href' in toast.action}
 			<a href={toast.action.href} class="toast-action">{toast.action.label}</a>
@@ -65,6 +80,7 @@
 <p class="visually-hidden" aria-live="polite">{toasts.announcement}</p>
 
 <style>
+	/* Above the tab bar on phones, bottom right from 768 px (izgah-ui-v6.md §7). */
 	.toaster {
 		position: fixed;
 		inset-inline: var(--gutter);
@@ -78,8 +94,16 @@
 
 	.toaster-group {
 		display: grid;
-		justify-items: center;
+		justify-items: inherit;
 		gap: var(--space-2);
+	}
+
+	@media (min-width: 768px) {
+		.toaster {
+			inset-inline: auto var(--space-5);
+			inset-block-end: var(--space-5);
+			justify-items: end;
+		}
 	}
 
 	.toaster-group:empty {
@@ -92,24 +116,34 @@
 		align-items: center;
 		gap: var(--space-2);
 		max-inline-size: min(28rem, calc(100dvw - 2 * var(--gutter)));
+		min-block-size: 44px;
 		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
 		font: var(--type-ui);
 		color: var(--foreground);
 		background: var(--card);
-		border: 1px solid var(--input);
-		border-radius: 8px;
-		box-shadow: var(--elevation-lg);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		box-shadow: var(--edge), var(--elevation-lg);
 	}
 
-	.toast.is-success {
-		border-color: color-mix(in oklab, var(--success) 40%, transparent);
-		background: var(--card);
+	/* The icon carries the tone; the message stays at full contrast. */
+	.toast :global(.toast-icon) {
+		flex: none;
+		inline-size: 1rem;
+		block-size: 1rem;
+		color: var(--muted-foreground);
+	}
+
+	.toast.is-success :global(.toast-icon) {
+		color: var(--success);
 	}
 
 	.toast.is-error {
-		background: color-mix(in oklab, var(--destructive) 10%, var(--card));
+		border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
+	}
+
+	.toast.is-error :global(.toast-icon) {
 		color: var(--destructive);
-		border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
 	}
 
 	.toast-message {
@@ -133,10 +167,6 @@
 		cursor: pointer;
 	}
 
-	.toast.is-error .toast-action {
-		color: var(--destructive);
-	}
-
 	/* Close as a word (izgah-ui-v4 §1): the visible label sits inside the accessible name. */
 	.toast-close {
 		flex: none;
@@ -157,11 +187,6 @@
 		text-decoration-color: currentColor;
 	}
 
-	.toast.is-error .toast-close {
-		color: var(--destructive);
-		text-decoration-color: currentColor;
-	}
-
 	@media (pointer: coarse) {
 		.toast-close {
 			min-block-size: 44px;
@@ -172,6 +197,10 @@
 		.toast {
 			border: 2px solid CanvasText;
 			box-shadow: none;
+		}
+
+		.toast :global(.toast-icon) {
+			color: CanvasText;
 		}
 	}
 </style>

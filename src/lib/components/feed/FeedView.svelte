@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import { buttonVariants } from '#lib/components/ui/button/index.ts';
+	import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line';
+	import FunnelX from '@lucide/svelte/icons/funnel-x';
+	import Inbox from '@lucide/svelte/icons/inbox';
 	import { t } from '#lib/i18n/index.ts';
 	import { goto, invalidate, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
@@ -470,17 +475,25 @@
 	{/if}
 
 	{#if feed.items.length === 0}
-		<div class="empty-state-box empty-feed">
-			{#if data.activeType}
-				<p>{emptyFiltered}</p>
-				<a href={basePath} class="btn btn-outline">{emptyFilteredReset}</a>
-			{:else if data.hasCursorApplied}
-				<p>{t('feed.noOlder')}</p>
-				<a href={resetHref} class="btn btn-outline">{t('feed.backToTop')}</a>
-			{:else}
-				<p>{emptyAll}</p>
-			{/if}
-		</div>
+		{#if data.activeType}
+			<EmptyState class="mt-2" icon={FunnelX} title={emptyFiltered}>
+				{#snippet action()}
+					<a href={basePath} class={buttonVariants({ variant: 'outline', size: 'sm' })}>
+						{emptyFilteredReset}
+					</a>
+				{/snippet}
+			</EmptyState>
+		{:else if data.hasCursorApplied}
+			<EmptyState class="mt-2" icon={ArrowUpToLine} title={t('feed.noOlder')}>
+				{#snippet action()}
+					<a href={resetHref} class={buttonVariants({ variant: 'outline', size: 'sm' })}>
+						{t('feed.backToTop')}
+					</a>
+				{/snippet}
+			</EmptyState>
+		{:else}
+			<EmptyState class="mt-2" icon={Inbox} title={emptyAll} />
+		{/if}
 	{:else}
 		{#each dayGroups as group (group.key)}
 			<section class="day-group" aria-labelledby="{headingId}-day-{group.key}">
@@ -647,19 +660,6 @@
 
 	.feed-view .feed-list {
 		gap: var(--space-3);
-	}
-
-	.empty-feed {
-		justify-items: center;
-		margin-block-start: var(--space-2);
-		padding: var(--space-7) var(--space-5);
-		text-align: center;
-		border: 1px dashed var(--hairline);
-		border-radius: var(--radius-lg);
-	}
-
-	.empty-feed p {
-		color: var(--muted-foreground);
 	}
 
 	.pagination-bar {

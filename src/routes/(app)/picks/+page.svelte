@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import { t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -7,7 +8,7 @@
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
-	import PickSiteIcon from '#lib/components/picks/PickSiteIcon.svelte';
+	import SiteIcon from '#lib/components/media/SiteIcon.svelte';
 	import PickThumb from '#lib/components/picks/PickThumb.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
 	import { contentTypeLabel } from '#lib/types/feed.ts';
@@ -74,20 +75,22 @@
 	</header>
 
 	{#if data.picks.length === 0}
-		<div class="picks-empty grid justify-items-start gap-3 rounded-xl border border-dashed p-6">
-			<Award class="size-5 text-muted-foreground" aria-hidden="true" />
-			{#if data.hasCursorApplied}
-				<p class="text-[15px] font-semibold">{t('picks.emptyOlder')}</p>
-				<a class={buttonVariants({ variant: 'outline', size: 'sm' })} href="/picks">
-					{t('picks.newest')}
-				</a>
-			{:else}
-				<p class="text-[15px] font-semibold">{t('picks.empty')}</p>
-				{#if isAdmin}
-					<p class="text-[14px] text-muted-foreground">{t('picks.emptyAdmin')}</p>
-				{/if}
-			{/if}
-		</div>
+		{#if data.hasCursorApplied}
+			<EmptyState class="picks-empty" icon={Award} title={t('picks.emptyOlder')}>
+				{#snippet action()}
+					<a class={buttonVariants({ variant: 'outline', size: 'sm' })} href="/picks">
+						{t('picks.newest')}
+					</a>
+				{/snippet}
+			</EmptyState>
+		{:else}
+			<EmptyState
+				class="picks-empty"
+				icon={Award}
+				title={t('picks.empty')}
+				description={isAdmin ? t('picks.emptyAdmin') : undefined}
+			/>
+		{/if}
 	{:else}
 		<ol class="picks-archive grid grid-cols-[minmax(0,1fr)] gap-3" role="list">
 			{#each data.picks as pick, index (pick.id)}
@@ -105,10 +108,7 @@
 									{t('picks.number', { number: data.firstNumber - index })}
 								</span>
 								<span class="opacity-50" aria-hidden="true">·</span>
-								<PickSiteIcon
-									domain={pick.resource.domain}
-									assetKey={pick.resource.siteIconAssetKey}
-								/>
+								<SiteIcon domain={pick.resource.domain} assetKey={pick.resource.siteIconAssetKey} />
 								<span class="truncate">{pick.resource.siteName || pick.resource.domain}</span>
 								<span class="opacity-50" aria-hidden="true">·</span>
 								<span>{contentTypeLabel(pick.resource.contentType)}</span>

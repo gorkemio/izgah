@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DialogHeader from '#lib/components/platform/DialogHeader.svelte';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
@@ -357,7 +358,7 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div tabindex="0" role="region" aria-labelledby="users-table-heading" class="table-wrapper">
 			<table
-				class="responsive-users-table"
+				class="data-table responsive-users-table"
 				style:--label-2={cssText(t('table.status'))}
 				style:--label-3={cssText(t('table.share'))}
 				style:--label-4={cssText(t('table.role'))}
@@ -537,21 +538,14 @@
 <Dialog bind:open={issuedDialogOpen} titleId="issued-link-dialog-title" closedby="any">
 	{#snippet children({ closeNow })}
 		<div class="dialog-panel" bind:this={copyAreaEl}>
-			<div class="dialog-header">
-				<h2 id="issued-link-dialog-title">
-					{activeIssuedLink?.kind === 'invite'
-						? t('users.inviteLinkTitle')
-						: t('users.resetLinkTitle')}
-				</h2>
-				<button
-					type="button"
-					class="btn btn-ghost btn-sm"
-					onclick={() => closeNow()}
-					aria-label={t('common.close')}
-				>
-					{t('common.close')}
-				</button>
-			</div>
+			<DialogHeader
+				class="mb-0"
+				titleId="issued-link-dialog-title"
+				title={activeIssuedLink?.kind === 'invite'
+					? t('users.inviteLinkTitle')
+					: t('users.resetLinkTitle')}
+				onclose={() => closeNow()}
+			/>
 
 			<p class="dialog-desc">
 				{t('users.linkShownOnce', {
@@ -616,17 +610,12 @@
 >
 	{#snippet children({ closeNow })}
 		<div class="dialog-panel">
-			<div class="dialog-header">
-				<h2 id="disable-user-dialog-title">{t('users.disableTitle')}</h2>
-				<button
-					type="button"
-					class="btn btn-ghost btn-sm"
-					onclick={() => closeNow()}
-					aria-label={t('common.close')}
-				>
-					{t('common.close')}
-				</button>
-			</div>
+			<DialogHeader
+				class="mb-0"
+				titleId="disable-user-dialog-title"
+				title={t('users.disableTitle')}
+				onclose={() => closeNow()}
+			/>
 
 			<p class="dialog-desc">
 				{t('users.disableDialog', {
@@ -686,9 +675,7 @@
 		gap: var(--space-1);
 	}
 
-	.panel h2,
-	.table-toolbar h2,
-	.dialog-header h2 {
+	.panel h2 {
 		margin: 0;
 		font: var(--type-section);
 		letter-spacing: -0.01em;
@@ -769,16 +756,6 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.table-toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: 1px solid var(--border);
-	}
-
 	.table-summary {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
@@ -787,54 +764,10 @@
 
 	.table-wrapper {
 		position: relative;
-		container-type: inline-size;
-		overflow-x: auto;
-		max-inline-size: 100%;
-	}
-
-	.table-wrapper:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: -2px;
-		box-shadow: none;
 	}
 
 	.responsive-users-table {
-		width: 100%;
-		border-collapse: collapse;
-		text-align: start;
-	}
-
-	.responsive-users-table th,
-	.responsive-users-table td {
-		padding: 11px var(--space-3);
-		border-block-end: 1px solid var(--border);
-		text-align: start;
-		vertical-align: middle;
-	}
-
-	.responsive-users-table tbody tr:last-child th,
-	.responsive-users-table tbody tr:last-child td {
-		border-block-end: 0;
-	}
-
-	.responsive-users-table thead th {
-		background: var(--muted);
-		font: var(--type-micro);
-		font-weight: 600;
-		color: var(--muted-foreground);
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		white-space: nowrap;
-		padding-block: 9px;
-	}
-
-	.responsive-users-table tbody tr {
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.responsive-users-table tbody tr:hover {
-		background: var(--muted);
+		--table-cell-pad: var(--space-3);
 	}
 
 	.responsive-users-table tbody tr.is-disabled {
@@ -877,13 +810,6 @@
 		white-space: nowrap;
 	}
 
-	.responsive-users-table th.num-col,
-	.responsive-users-table td.num-col {
-		text-align: end;
-		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
-	}
-
 	.responsive-users-table tbody td.num-col {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
@@ -892,10 +818,6 @@
 
 	.responsive-users-table tbody tr.is-disabled td.num-col {
 		color: var(--muted-foreground);
-	}
-
-	.responsive-users-table th.actions-col {
-		text-align: end;
 	}
 
 	.date-cell {
@@ -940,65 +862,6 @@
 	}
 
 	@container (width < 640px) {
-		.responsive-users-table thead {
-			display: none;
-		}
-
-		.responsive-users-table tbody,
-		.responsive-users-table tr,
-		.responsive-users-table th,
-		.responsive-users-table td {
-			display: block;
-			width: 100%;
-		}
-
-		.responsive-users-table tr {
-			border-block-end: 2px solid var(--border);
-			padding: var(--space-2) 0;
-		}
-
-		.responsive-users-table tbody th,
-		.responsive-users-table tbody td {
-			border-block-end: none;
-			padding: var(--space-2) var(--space-4);
-		}
-
-		.responsive-users-table td {
-			display: grid;
-			grid-template-columns: 7.5rem 1fr;
-			gap: var(--space-2);
-			align-items: center;
-		}
-
-		.responsive-users-table td.num-col {
-			text-align: start;
-		}
-
-		.responsive-users-table td::before {
-			font: var(--type-micro);
-			color: var(--muted-foreground);
-		}
-
-		.responsive-users-table td:nth-child(2)::before {
-			content: var(--label-2);
-		}
-
-		.responsive-users-table td:nth-child(3)::before {
-			content: var(--label-3);
-		}
-
-		.responsive-users-table td:nth-child(4)::before {
-			content: var(--label-4);
-		}
-
-		.responsive-users-table td:nth-child(5)::before {
-			content: var(--label-5);
-		}
-
-		.responsive-users-table td:nth-child(6)::before {
-			content: var(--label-6);
-		}
-
 		.inline-role-form,
 		.row-actions {
 			justify-content: flex-start;
@@ -1020,13 +883,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.dialog-header {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: var(--space-3);
 	}
 
 	.dialog-desc {
@@ -1083,11 +939,5 @@
 		justify-content: flex-end;
 		gap: var(--space-2);
 		margin-block-start: var(--space-1);
-	}
-
-	@media (forced-colors: active) {
-		.table-wrapper:focus-visible {
-			outline-color: CanvasText;
-		}
 	}
 </style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatDateTimeWithSeconds } from '#lib/format/date.ts';
@@ -69,14 +71,12 @@
 		</div>
 
 		{#if data.items.length === 0}
-			<div class="empty-wrap">
-				<p class="empty-state">{t('audit.empty')}</p>
-			</div>
+			<EmptyState size="sm" inset icon={ScrollText} title={t('audit.empty')} />
 		{:else}
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 			<div tabindex="0" role="region" aria-labelledby="audit-table-heading" class="table-wrapper">
 				<table
-					class="responsive-audit-table"
+					class="data-table responsive-audit-table"
 					style:--label-2={cssText(t('table.action'))}
 					style:--label-3={cssText(t('table.actor'))}
 					style:--label-4={cssText(t('table.target'))}
@@ -180,33 +180,6 @@
 		box-shadow: var(--elevation-sm);
 	}
 
-	.table-toolbar {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-block-end: 1px solid var(--border);
-	}
-
-	.table-toolbar h2 {
-		margin: 0;
-		font: var(--type-section);
-		letter-spacing: -0.01em;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.empty-wrap {
-		padding: var(--space-4);
-	}
-
-	.table-footer {
-		padding: var(--space-3) var(--space-4);
-		border-block-start: 1px solid var(--border);
-		background: var(--card);
-	}
-
 	.filter-form {
 		display: flex;
 		flex-wrap: wrap;
@@ -225,55 +198,10 @@
 		gap: var(--space-2);
 	}
 
-	.table-wrapper {
-		container-type: inline-size;
-		overflow-x: auto;
-		max-inline-size: 100%;
-	}
-
-	.table-wrapper:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: -2px;
-		box-shadow: none;
-	}
-
 	.responsive-audit-table {
-		width: 100%;
-		border-collapse: collapse;
-		text-align: start;
-	}
-
-	.responsive-audit-table th,
-	.responsive-audit-table td {
-		padding: 11px var(--space-4);
-		border-block-end: 1px solid var(--border);
-		text-align: start;
-		vertical-align: top;
-	}
-
-	.responsive-audit-table tbody tr:last-child th,
-	.responsive-audit-table tbody tr:last-child td {
-		border-block-end: 0;
-	}
-
-	.responsive-audit-table thead th {
-		background: var(--muted);
-		font: var(--type-micro);
-		font-weight: 600;
-		color: var(--muted-foreground);
-		position: sticky;
-		inset-block-start: 0;
-		z-index: 1;
-		white-space: nowrap;
-		padding-block: 9px;
-	}
-
-	.responsive-audit-table tbody tr {
-		transition: background-color var(--dur-fast) var(--ease);
-	}
-
-	.responsive-audit-table tbody tr:hover {
-		background: var(--muted);
+		--table-cell-align: top;
+		--table-label-width: 6.5rem;
+		--table-stack-align: start;
 	}
 
 	.date-cell {
@@ -348,68 +276,7 @@
 		overflow-wrap: anywhere;
 	}
 
-	.empty-state {
-		margin: 0;
-		padding: var(--space-5) var(--space-4);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--muted);
-		font: var(--type-ui);
-		color: var(--muted-foreground);
-	}
-
 	@container (width < 640px) {
-		.responsive-audit-table thead {
-			display: none;
-		}
-
-		.responsive-audit-table tbody,
-		.responsive-audit-table tr,
-		.responsive-audit-table th,
-		.responsive-audit-table td {
-			display: block;
-			width: 100%;
-		}
-
-		.responsive-audit-table tr {
-			border-block-end: 2px solid var(--border);
-			padding: var(--space-2) 0;
-		}
-
-		.responsive-audit-table tbody th,
-		.responsive-audit-table tbody td {
-			border-block-end: none;
-			padding: var(--space-2) var(--space-4);
-		}
-
-		.responsive-audit-table td {
-			display: grid;
-			grid-template-columns: 6.5rem 1fr;
-			gap: var(--space-2);
-			align-items: start;
-		}
-
-		.responsive-audit-table td::before {
-			font: var(--type-micro);
-			color: var(--muted-foreground);
-		}
-
-		.responsive-audit-table td:nth-child(2)::before {
-			content: var(--label-2);
-		}
-
-		.responsive-audit-table td:nth-child(3)::before {
-			content: var(--label-3);
-		}
-
-		.responsive-audit-table td:nth-child(4)::before {
-			content: var(--label-4);
-		}
-
-		.responsive-audit-table td:nth-child(5)::before {
-			content: var(--label-5);
-		}
-
 		.actor-email {
 			min-inline-size: 0;
 		}
@@ -417,12 +284,6 @@
 		.target-id,
 		.meta-json {
 			max-inline-size: none;
-		}
-	}
-
-	@media (forced-colors: active) {
-		.table-wrapper:focus-visible {
-			outline-color: CanvasText;
 		}
 	}
 </style>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { watchImageError } from '#lib/client/image-error.ts';
 	import Highlight from '#lib/components/ui/Highlight.svelte';
-	import { DURATION, duration, motionFade } from '#lib/motion/index.ts';
+	import MediaFrame from '#lib/components/media/MediaFrame.svelte';
+	import SiteIcon from '#lib/components/media/SiteIcon.svelte';
 	import type { FeedShareItem } from '#lib/types/feed.ts';
 
 	interface Props {
@@ -21,30 +21,6 @@
 	let { item, titleId, priorityImage = false, highlightTerms = [], kunye }: Props = $props();
 
 	let imgFailed = $state(false);
-	let thumbnailEl = $state<HTMLImageElement | null>(null);
-
-	$effect(() => {
-		const img = thumbnailEl;
-		if (!img) {
-			return;
-		}
-		return watchImageError(img, () => {
-			imgFailed = true;
-		});
-	});
-
-	let iconFailed = $state(false);
-	let iconEl = $state<HTMLImageElement | null>(null);
-
-	$effect(() => {
-		const img = iconEl;
-		if (!img) {
-			return;
-		}
-		return watchImageError(img, () => {
-			iconFailed = true;
-		});
-	});
 
 	let lastAssetKey: string | null = null;
 	$effect.pre(() => {
@@ -82,10 +58,6 @@
 		}
 	}
 
-	const siteInitial = $derived(
-		(item.resource.domain.replace(/^www\./, '')[0] ?? '?').toLocaleUpperCase('tr')
-	);
-	const siteIconKey = $derived(item.resource.siteIconAssetKey ?? null);
 	const showThumbnail = $derived(Boolean(item.resource.thumbnailAssetKey && !imgFailed));
 	const repoSlug = $derived(extractRepoSlug(item.resource.canonicalUrl || item.rawUrl));
 	const title = $derived(
@@ -103,25 +75,11 @@
 >
 	<div class="attachment-text grid min-w-0 flex-1 content-start gap-1">
 		<div class="flex min-w-0 items-start gap-1.5">
-			{#if siteIconKey && !iconFailed}
-				<img
-					class="site-icon mt-px size-4 shrink-0 rounded-[4px] bg-muted object-contain"
-					src={`/media/thumbnails/${encodeURIComponent(siteIconKey)}`}
-					alt=""
-					width="16"
-					height="16"
-					loading="lazy"
-					decoding="async"
-					bind:this={iconEl}
-				/>
-			{:else}
-				<span
-					class="mt-px grid size-4 shrink-0 place-items-center rounded-[4px] bg-muted text-[9px] font-semibold text-muted-foreground uppercase"
-					aria-hidden="true"
-				>
-					{siteInitial}
-				</span>
-			{/if}
+			<SiteIcon
+				domain={item.resource.domain}
+				assetKey={item.resource.siteIconAssetKey ?? null}
+				class="mt-px"
+			/>
 			<div class="min-w-0 flex-1">{@render kunye?.()}</div>
 		</div>
 		<h3
@@ -144,22 +102,18 @@
 		{/if}
 	</div>
 	{#if showThumbnail && item.resource.thumbnailAssetKey}
-		<!-- Cross-fades in when a pending preview finishes (izgah-ui-v5.md §6); no intro on first render. -->
-		<div
-			in:motionFade={{ duration: duration(DURATION.base) }}
-			class="card-thumbnail-frame aspect-[16/10] w-24 shrink-0 self-start overflow-hidden rounded-md bg-muted ring-1 ring-hairline sm:w-28"
-		>
-			<img
-				class="card-thumbnail size-full object-cover"
-				src={`/media/thumbnails/${encodeURIComponent(item.resource.thumbnailAssetKey)}`}
-				alt=""
-				width={item.resource.thumbnailWidth ?? 1200}
-				height={item.resource.thumbnailHeight ?? 630}
-				loading={priorityImage ? 'eager' : 'lazy'}
-				fetchpriority={priorityImage ? 'high' : 'auto'}
-				decoding="async"
-				bind:this={thumbnailEl}
-			/>
-		</div>
+		<MediaFrame
+			class="card-thumbnail-frame w-24 shrink-0 self-start rounded-md sm:w-28"
+			imgClass="card-thumbnail"
+			ratio="16 / 10"
+			src={`/media/thumbnails/${encodeURIComponent(item.resource.thumbnailAssetKey)}`}
+			width={item.resource.thumbnailWidth ?? 1200}
+			height={item.resource.thumbnailHeight ?? 630}
+			loading={priorityImage ? 'eager' : 'lazy'}
+			fetchpriority={priorityImage ? 'high' : 'auto'}
+			onfail={() => {
+				imgFailed = true;
+			}}
+		/>
 	{/if}
 </div>

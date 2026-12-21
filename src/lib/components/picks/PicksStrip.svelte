@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import { t } from '#lib/i18n/index.ts';
 	import { formatWhen } from '#lib/format/date.ts';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
@@ -7,7 +8,7 @@
 	import Award from '@lucide/svelte/icons/award';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
-	import PickSiteIcon from './PickSiteIcon.svelte';
+	import SiteIcon from '#lib/components/media/SiteIcon.svelte';
 	import PickThumb from './PickThumb.svelte';
 
 	/**
@@ -52,7 +53,7 @@
 		<article class="pick-lead flex gap-4" aria-labelledby="pick-lead-title">
 			<div class="grid min-w-0 flex-1 content-start gap-1.5">
 				<p class="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
-					<PickSiteIcon domain={lead.resource.domain} assetKey={lead.resource.siteIconAssetKey} />
+					<SiteIcon domain={lead.resource.domain} assetKey={lead.resource.siteIconAssetKey} />
 					<span class="truncate">
 						{lead.resource.siteName || lead.resource.domain}
 						<span class="opacity-50" aria-hidden="true">·</span>
@@ -122,7 +123,7 @@
 			<ol class="pick-rest grid gap-px border-t border-hairline pt-2" role="list">
 				{#each rest as pick (pick.id)}
 					<li class="flex min-w-0 items-center gap-2 py-1.5">
-						<PickSiteIcon domain={pick.resource.domain} assetKey={pick.resource.siteIconAssetKey} />
+						<SiteIcon domain={pick.resource.domain} assetKey={pick.resource.siteIconAssetKey} />
 						<a
 							href={pick.resource.canonicalUrl}
 							target="_blank"
@@ -140,11 +141,7 @@
 		{/if}
 	</section>
 {:else if isAdmin}
-	<aside
-		class="picks-empty mb-6 flex items-start gap-3 rounded-xl border border-dashed p-4 text-[13px] text-muted-foreground"
-		aria-label={t('picks.title')}
-	>
-		<Award class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-		<p>{t('picks.emptyAdmin')}</p>
+	<aside class="picks-empty mb-6" aria-label={t('picks.title')}>
+		<EmptyState size="sm" icon={Award} description={t('picks.emptyAdmin')} />
 	</aside>
 {/if}

@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+	import DialogHeader from '#lib/components/platform/DialogHeader.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { formatDate, formatDateTime, formatShortDate, formatTime } from '#lib/format/date.ts';
 	import { freshShare } from '#lib/client/fresh-share.svelte.ts';
@@ -601,17 +602,13 @@
 			onDiscard={syncEditFormFromItem}
 		>
 			{#snippet children({ requestClose })}
-				<header class="dialog-header">
-					<h3 id={editTitleId} class="dialog-title">{t('share.editTitle')}</h3>
-					<button
-						type="button"
-						class="btn btn-ghost btn-sm"
-						aria-label={t('share.closeEdit')}
-						onclick={() => requestClose('cancel')}
-					>
-						{t('common.close')}
-					</button>
-				</header>
+				<DialogHeader
+					titleId={editTitleId}
+					title={t('share.editTitle')}
+					level={3}
+					closeLabel={t('share.closeEdit')}
+					onclose={() => requestClose('cancel')}
+				/>
 
 				{#if editErrorMessage}
 					<div class="panel-error" role="alert">{editErrorMessage}</div>
@@ -848,18 +845,6 @@
 		font-weight: 600;
 		letter-spacing: -0.02em;
 		color: var(--foreground);
-	}
-
-	.dialog-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-4);
-		margin-block-end: var(--space-3);
-	}
-
-	.dialog-header .dialog-title {
-		margin: 0;
 	}
 
 	.panel-error {

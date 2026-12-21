@@ -4,6 +4,7 @@ import Header from './empty-header.svelte';
 import Media from './empty-media.svelte';
 import Title from './empty-title.svelte';
 import Root from './empty.svelte';
+import EmptyState from './empty-state.svelte';
 
 export {
 	Root,
@@ -18,5 +19,6 @@ export {
 	Media as EmptyMedia,
 	Title as EmptyTitle,
 	Description as EmptyDescription,
-	Content as EmptyContent
+	Content as EmptyContent,
+	EmptyState
 };

@@ -18,6 +18,7 @@ These components were found through [21st.dev](https://21st.dev) and rewritten i
 | :---------------- | :---------------------------------------------------------------------------------------------------- | :------------------------------------ | :------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
 | Segmented control | [ddoemonn/interior](https://github.com/ddoemonn/interior) `components/interior/segmented-control.tsx` | MIT, Copyright (c) 2026 ozzy          | [21st.dev/@ddoemonn/components/segmented-control](https://21st.dev/@ddoemonn/components/segmented-control)     | `src/lib/components/ui/segmented/segmented.svelte` |
 | Sliding tabs      | [xevrion/ui-lab](https://github.com/xevrion/ui-lab) `src/lab/components/sliding-tabs.tsx`             | MIT, Copyright (c) 2026 Yash Bavadiya | [21st.dev/@xevrion/components/xevrion-sliding-tabs](https://21st.dev/@xevrion/components/xevrion-sliding-tabs) | `src/lib/components/ui/nav-tabs/nav-tabs.svelte`   |
+| Blur-up image     | [ddoemonn/interior](https://github.com/ddoemonn/interior) `components/interior/blur-up-image.tsx`     | MIT, Copyright (c) 2026 ozzy          | The same library as the segmented control; it has no 21st.dev page of its own                                  | `src/lib/components/media/MediaFrame.svelte`       |
 
 The MIT License applies to the adapted portions, with the copyright lines above:
 
