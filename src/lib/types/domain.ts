@@ -11,4 +11,12 @@ export interface ProviderMeta {
 	stars?: number;
 	language?: string;
 	authorName?: string;
+	/** Repository topics, at most four (GitHub). */
+	topics?: string[];
+	/** Alternative text the page gives for its preview image (docs/designs/izgah-ui-v6.md §9). */
+	imageAlt?: string;
+	/** Publication date as an ISO 8601 UTC string. */
+	publishedAt?: string;
+	/** Video length in seconds. */
+	durationSeconds?: number;
 }

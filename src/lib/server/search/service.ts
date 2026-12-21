@@ -11,14 +11,20 @@ import {
 	searchLogs,
 	sections,
 	users,
-	type ContentType,
-	type ProviderMeta,
-	type SourceChannel,
-	type UnfurlStatus
+	type ContentType
 } from '#lib/server/db/schema.ts';
 import { getViewerLikedResourceIds } from '#lib/server/interactions/service.ts';
 import { getPickedResourceIds } from '#lib/server/picks/service.ts';
 import { getResourceShareReferences } from '#lib/server/links/service.ts';
+import {
+	iconAssets,
+	iconAssetJoinOn,
+	resourceCardColumns,
+	siteIconJoinOn,
+	thumbnailJoinOn,
+	toFeedResource
+} from '#lib/server/feed/select.ts';
+import type { FeedShareAttribution, FeedShareItem } from '#lib/types/feed.ts';
 
 export const DEFAULT_SEARCH_LIMIT = 25;
 export const MAX_SEARCH_QUERY_LENGTH = 200;
@@ -52,58 +58,8 @@ export function resetSearchLogDedupe(): void {
 	recentSearchDigests.clear();
 }
 
-export type SearchShareAttribution =
-	| {
-			kind: 'original-deleted';
-	  }
-	| {
-			kind: 'first-share';
-			shareId: string;
-			authorName: string;
-			createdAt: string;
-			sectionNames: string[];
-	  };
-
-export interface SearchShareItem {
-	id: string;
-	rawUrl: string;
-	note: string | null;
-	isFeedVisible: boolean;
-	sourceChannel: SourceChannel;
-	createdAt: string;
-	author: {
-		id: string;
-		name: string;
-		avatarAssetKey?: string | null;
-	};
-	resource: {
-		id: string;
-		canonicalUrl: string;
-		domain: string;
-		contentType: ContentType;
-		contentTypeLocked: boolean;
-		unfurlStatus: UnfurlStatus;
-		title: string | null;
-		description: string | null;
-		siteName: string | null;
-		providerMeta: ProviderMeta | null;
-		thumbnailAssetKey: string | null;
-		siteIconAssetKey?: string | null;
-		thumbnailWidth: number | null;
-		thumbnailHeight: number | null;
-		likeCount: number;
-		commentCount: number;
-		likedByViewer: boolean;
-		/** A visible curator pick exists for the resource (izgah-curator-picks.md §2.4). */
-		isCuratorPick?: boolean;
-	};
-	sections: Array<{
-		id: string;
-		slug: string;
-		name: string;
-	}>;
-	attribution: SearchShareAttribution | null;
-}
+export type SearchShareAttribution = FeedShareAttribution;
+export type SearchShareItem = Omit<FeedShareItem, 'suggestions'>;
 
 export interface SearchResourcesResult {
 	executed: boolean;
@@ -385,7 +341,6 @@ export async function searchResources(input: {
 	const candidateShares = await db
 		.select({
 			shareId: linkShares.id,
-			resourceId: linkShares.resourceId,
 			rawUrl: linkShares.rawUrl,
 			note: linkShares.note,
 			isFeedVisible: linkShares.isFeedVisible,
@@ -395,27 +350,14 @@ export async function searchResources(input: {
 			authorName: users.name,
 			authorAvatarAssetKey: users.avatarAssetKey,
 			noteMatched: shareNoteMatchedExpr,
-			canonicalUrl: canonicalResources.canonicalUrl,
-			domain: canonicalResources.domain,
-			contentType: canonicalResources.contentType,
-			contentTypeLocked: canonicalResources.contentTypeLocked,
-			unfurlStatus: canonicalResources.unfurlStatus,
-			title: canonicalResources.title,
-			description: canonicalResources.description,
-			siteName: canonicalResources.siteName,
-			providerMeta: canonicalResources.providerMeta,
-			thumbnailAssetKey: canonicalResources.thumbnailAssetKey,
-			siteIconAssetKey: siteIcons.assetKey,
-			thumbnailWidth: mediaAssets.width,
-			thumbnailHeight: mediaAssets.height,
-			likeCount: canonicalResources.likeCount,
-			commentCount: canonicalResources.commentCount
+			...resourceCardColumns
 		})
 		.from(linkShares)
 		.innerJoin(canonicalResources, eq(linkShares.resourceId, canonicalResources.id))
 		.innerJoin(users, eq(linkShares.authorId, users.id))
-		.leftJoin(mediaAssets, eq(canonicalResources.thumbnailAssetKey, mediaAssets.assetKey))
-		.leftJoin(siteIcons, eq(siteIcons.domain, canonicalResources.domain))
+		.leftJoin(mediaAssets, thumbnailJoinOn)
+		.leftJoin(siteIcons, siteIconJoinOn)
+		.leftJoin(iconAssets, iconAssetJoinOn)
 		.where(and(...shareScopeConditions))
 		.orderBy(
 			desc(shareNoteMatchedExpr),
@@ -495,22 +437,7 @@ export async function searchResources(input: {
 				avatarAssetKey: row.authorAvatarAssetKey
 			},
 			resource: {
-				id: row.resourceId,
-				canonicalUrl: row.canonicalUrl,
-				domain: row.domain,
-				contentType: row.contentType,
-				contentTypeLocked: row.contentTypeLocked,
-				unfurlStatus: row.unfurlStatus,
-				title: row.title,
-				description: row.description,
-				siteName: row.siteName,
-				providerMeta: row.providerMeta,
-				thumbnailAssetKey: row.thumbnailAssetKey,
-				siteIconAssetKey: row.siteIconAssetKey,
-				thumbnailWidth: row.thumbnailWidth,
-				thumbnailHeight: row.thumbnailHeight,
-				likeCount: row.likeCount,
-				commentCount: row.commentCount,
+				...toFeedResource(row),
 				likedByViewer: likedSet.has(row.resourceId),
 				isCuratorPick: pickedSet.has(row.resourceId)
 			},
