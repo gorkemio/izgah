@@ -110,7 +110,8 @@ async function recordIcon(
  */
 export async function refreshSiteIcon(
 	rawDomain: string,
-	candidates: readonly string[],
+	/** Icon URLs, or a function that finds them: it runs only when the stored icon is stale. */
+	candidatesOrFinder: readonly string[] | (() => Promise<readonly string[]>),
 	options: RefreshSiteIconOptions = {}
 ): Promise<SiteIconOutcome> {
 	const domain = siteIconDomain(rawDomain);
@@ -126,6 +127,8 @@ export async function refreshSiteIcon(
 			return 'fresh';
 		}
 
+		const candidates =
+			typeof candidatesOrFinder === 'function' ? await candidatesOrFinder() : candidatesOrFinder;
 		let sawError = false;
 		for (const url of candidates) {
 			try {

@@ -25,6 +25,7 @@ import {
 } from '#lib/server/unfurl/adapters/index.ts';
 import { MAX_IMAGE_BYTES, safeFetchBytes, SafeFetchError } from '#lib/server/unfurl/safe-fetch.ts';
 import { refreshSiteIcon } from '#lib/server/media/site-icons.ts';
+import { fetchHtmlMetadata } from '#lib/server/unfurl/adapters/html-meta.ts';
 
 export const UNFURL_LEASE_DURATION_MS = 90_000;
 export const UNFURL_POLL_INTERVAL_MS = 15_000;
@@ -525,8 +526,19 @@ async function refreshResourceSiteIcon(
 	if (!resource?.domain) {
 		return;
 	}
-	const list = candidates?.length ? candidates : [`https://${resource.domain}/favicon.ico`];
-	await refreshSiteIcon(resource.domain, list, {
+	const favicon = `https://${resource.domain}/favicon.ico`;
+	// API adapters (YouTube, GitHub, X) never read the page head, so ask the site's home page for its
+	// icons instead of settling for /favicon.ico (docs/designs/izgah-ui-v6.md §9). The finder runs at
+	// most once per domain per refresh period, through the same safe-fetch limits.
+	const finder = async (): Promise<string[]> => {
+		try {
+			const home = await fetchHtmlMetadata(`https://${resource.domain}/`, options.adapterOptions);
+			return [...new Set([...(home.metadata.iconCandidates ?? []), favicon])];
+		} catch {
+			return [favicon];
+		}
+	};
+	await refreshSiteIcon(resource.domain, candidates?.length ? candidates : finder, {
 		safeFetchOptions: options.adapterOptions?.safeFetchOptions,
 		mediaOptions: options.mediaOptions
 	});

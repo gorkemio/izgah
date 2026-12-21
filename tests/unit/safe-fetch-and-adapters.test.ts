@@ -877,6 +877,13 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 					res.end('</body></html>');
 					return;
 				}
+				if (req.url === '/v6-facts') {
+					const html =
+						'<html><head><title>Video</title><meta property="og:image" content="/kapak.jpg" /><meta property="og:image:alt" content="Bir dağ manzarası" /><meta property="article:author" content="https://example.com/yazar" /><meta name="author" content="Ayşe Yılmaz" /><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoObject","duration":"PT4M13S","uploadDate":"2026-03-01T10:00:00+03:00"}]}</script><script>var notLd = 1;</script></head><body><p>Metin</p></body></html>';
+					res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+					res.end(html);
+					return;
+				}
 				if (req.url === '/p/insta-post/') {
 					res
 						.writeHead(302, {
@@ -926,6 +933,20 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 				}
 			);
 			expect(earlyStop.metadata.title).toBe('Erken Durdurulan Sayfa');
+			expect(earlyStop.metadata.providerMeta).toBeNull();
+
+			const facts = await fetchHtmlMetadata('https://haber.example.com.tr/v6-facts', {
+				safeFetchOptions: {
+					lookup: publicLookup,
+					testConnectOverride: localConnectOverride
+				}
+			});
+			expect(facts.metadata.providerMeta).toEqual({
+				imageAlt: 'Bir dağ manzarası',
+				authorName: 'Ayşe Yılmaz',
+				publishedAt: '2026-03-01T07:00:00.000Z',
+				durationSeconds: 253
+			});
 
 			const loginWall = await fetchHtmlMetadata('https://www.instagram.com/p/insta-post/', {
 				safeFetchOptions: {

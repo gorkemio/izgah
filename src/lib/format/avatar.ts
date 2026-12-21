@@ -23,3 +23,8 @@ export function avatarTone(id: string): number {
 	}
 	return (hash % AVATAR_TONES) + 1;
 }
+
+/** A section's tone: the admin's choice, or the one derived from its id (izgah-ui-v6.md §3.3). */
+export function sectionTone(section: { id: string; tone?: number | null }): number {
+	return section.tone ?? avatarTone(section.id);
+}

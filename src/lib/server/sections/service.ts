@@ -8,6 +8,10 @@ export interface SectionListItem {
 	name: string;
 	description: string | null;
 	sortOrder: number;
+	/** Admin-chosen tone 1–8; null means the tone derived from the id (izgah-ui-v6.md §3.3). */
+	tone: number | null;
+	/** Key of the section's icon from the curated set; null shows a tone dot. */
+	icon: string | null;
 }
 
 /**
@@ -22,7 +26,9 @@ export async function listSections(
 			slug: sections.slug,
 			name: sections.name,
 			description: sections.description,
-			sortOrder: sections.sortOrder
+			sortOrder: sections.sortOrder,
+			tone: sections.tone,
+			icon: sections.icon
 		})
 		.from(sections)
 		.orderBy(asc(sections.sortOrder), asc(sections.name));

@@ -1,4 +1,5 @@
 import { env } from '#lib/server/env.ts';
+import { repoTopics } from '#lib/server/unfurl/adapters/page-facts.ts';
 import { asciiLower, splitPathSegments } from '#lib/server/links/canonicalize.ts';
 import {
 	isHostCircuitOpen,
@@ -42,6 +43,7 @@ interface GitHubRepoApiResponse {
 	description?: unknown;
 	stargazers_count?: unknown;
 	language?: unknown;
+	topics?: unknown;
 	owner?: {
 		login?: unknown;
 	} | null;
@@ -149,6 +151,8 @@ export async function fetchGitHubRepoMetadata(
 			? Math.max(0, Math.floor(repoData.stargazers_count))
 			: undefined;
 
+	const topics = repoTopics(repoData.topics);
+
 	let thumbnailUrl: string | null = null;
 	try {
 		const ogResult = await fetchHtmlMetadata(htmlPageUrl, options);
@@ -161,7 +165,8 @@ export async function fetchGitHubRepoMetadata(
 	const providerMeta = {
 		...(stars !== undefined ? { stars } : {}),
 		...(language ? { language } : {}),
-		...(authorName ? { authorName } : {})
+		...(authorName ? { authorName } : {}),
+		...(topics.length > 0 ? { topics } : {})
 	};
 
 	return {

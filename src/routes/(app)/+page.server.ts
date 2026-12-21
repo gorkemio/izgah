@@ -19,66 +19,9 @@ import {
 	siteIcons,
 	sections,
 	users,
-	type ContentType,
-	type ProviderMeta,
-	type SourceChannel,
-	type UnfurlStatus
+	type ContentType
 } from '#lib/server/db/schema.ts';
 
-export type FeedShareAttribution =
-	| {
-			kind: 'original-deleted';
-	  }
-	| {
-			kind: 'first-share';
-			shareId: string;
-			authorName: string;
-			createdAt: string;
-			sectionNames: string[];
-	  };
-
-export interface FeedShareItem {
-	id: string;
-	rawUrl: string;
-	note: string | null;
-	isFeedVisible: boolean;
-	sourceChannel: SourceChannel;
-	createdAt: string;
-	author: {
-		id: string;
-		name: string;
-		avatarAssetKey?: string | null;
-	};
-	resource: {
-		id: string;
-		canonicalUrl: string;
-		domain: string;
-		contentType: ContentType;
-		contentTypeLocked: boolean;
-		unfurlStatus: UnfurlStatus;
-		title: string | null;
-		description: string | null;
-		siteName: string | null;
-		providerMeta: ProviderMeta | null;
-		thumbnailAssetKey: string | null;
-		siteIconAssetKey?: string | null;
-		thumbnailWidth: number | null;
-		thumbnailHeight: number | null;
-		likeCount: number;
-		commentCount: number;
-		likedByViewer: boolean;
-		/** A visible curator pick exists for the resource (izgah-curator-picks.md §2.4). */
-		isCuratorPick?: boolean;
-	};
-	sections: Array<{
-		id: string;
-		slug: string;
-		name: string;
-	}>;
-	attribution: FeedShareAttribution | null;
-	/** Section suggestions for the author and admins (docs/designs/izgah-smart-capture.md §10). */
-	suggestions?: FeedShareSuggestion[];
-}
 import { sanitizeInternalPath } from '#lib/server/http/safe-path.ts';
 import {
 	getViewerLikedResourceIds,
@@ -95,7 +38,15 @@ import {
 } from '#lib/server/links/service.ts';
 import type { PageServerLoad } from './$types';
 import type { UserRole } from '#lib/server/db/schema.ts';
-import type { FeedShareSuggestion } from '#lib/types/feed.ts';
+import type { FeedShareAttribution, FeedShareItem, FeedShareSuggestion } from '#lib/types/feed.ts';
+import {
+	iconAssets,
+	iconAssetJoinOn,
+	resourceCardColumns,
+	siteIconJoinOn,
+	thumbnailJoinOn,
+	toFeedResource
+} from '#lib/server/feed/select.ts';
 import {
 	acceptSuggestion,
 	dismissSuggestions,
@@ -200,28 +151,14 @@ export async function _loadFeedPage(options: {
 			authorId: users.id,
 			authorName: users.name,
 			authorAvatarAssetKey: users.avatarAssetKey,
-			resourceId: canonicalResources.id,
-			canonicalUrl: canonicalResources.canonicalUrl,
-			domain: canonicalResources.domain,
-			contentType: canonicalResources.contentType,
-			contentTypeLocked: canonicalResources.contentTypeLocked,
-			unfurlStatus: canonicalResources.unfurlStatus,
-			title: canonicalResources.title,
-			description: canonicalResources.description,
-			siteName: canonicalResources.siteName,
-			providerMeta: canonicalResources.providerMeta,
-			thumbnailAssetKey: canonicalResources.thumbnailAssetKey,
-			siteIconAssetKey: siteIcons.assetKey,
-			thumbnailWidth: mediaAssets.width,
-			thumbnailHeight: mediaAssets.height,
-			likeCount: canonicalResources.likeCount,
-			commentCount: canonicalResources.commentCount
+			...resourceCardColumns
 		})
 		.from(linkShares)
 		.innerJoin(canonicalResources, eq(linkShares.resourceId, canonicalResources.id))
 		.innerJoin(users, eq(linkShares.authorId, users.id))
-		.leftJoin(mediaAssets, eq(canonicalResources.thumbnailAssetKey, mediaAssets.assetKey))
-		.leftJoin(siteIcons, eq(siteIcons.domain, canonicalResources.domain))
+		.leftJoin(mediaAssets, thumbnailJoinOn)
+		.leftJoin(siteIcons, siteIconJoinOn)
+		.leftJoin(iconAssets, iconAssetJoinOn)
 		.where(and(...conditions))
 		.orderBy(desc(linkShares.createdAt), desc(linkShares.id))
 		.limit(FEED_PAGE_SIZE + 1);
@@ -306,22 +243,7 @@ export async function _loadFeedPage(options: {
 				avatarAssetKey: row.authorAvatarAssetKey
 			},
 			resource: {
-				id: row.resourceId,
-				canonicalUrl: row.canonicalUrl,
-				domain: row.domain,
-				contentType: row.contentType,
-				contentTypeLocked: row.contentTypeLocked,
-				unfurlStatus: row.unfurlStatus,
-				title: row.title,
-				description: row.description,
-				siteName: row.siteName,
-				providerMeta: row.providerMeta,
-				thumbnailAssetKey: row.thumbnailAssetKey,
-				siteIconAssetKey: row.siteIconAssetKey,
-				thumbnailWidth: row.thumbnailWidth,
-				thumbnailHeight: row.thumbnailHeight,
-				likeCount: row.likeCount,
-				commentCount: row.commentCount,
+				...toFeedResource(row),
 				likedByViewer: likedResourceIds.has(row.resourceId),
 				isCuratorPick: pickedResourceIds.has(row.resourceId)
 			},

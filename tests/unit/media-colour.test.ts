@@ -169,3 +169,21 @@ describe('media kind (izgah-ui-v6.md §2.1)', () => {
 		expect(mediaKind(base)).toBe('tile-monogram');
 	});
 });
+
+describe('feed card data (izgah-ui-v6.md §9)', () => {
+	it('estimates reading time from the kept page text', async () => {
+		const { readingMinutes, MAX_READING_MINUTES } =
+			await import('../../src/lib/server/feed/select');
+		expect(readingMinutes(null)).toBeNull();
+		expect(readingMinutes(400)).toBeNull();
+		expect(readingMinutes(700)).toBe(1);
+		expect(readingMinutes(6000)).toBe(5);
+		expect(readingMinutes(20_000)).toBe(MAX_READING_MINUTES);
+	});
+
+	it('derives a section tone unless the admin chose one', async () => {
+		const { avatarTone, sectionTone } = await import('../../src/lib/format/avatar');
+		expect(sectionTone({ id: 'abc', tone: null })).toBe(avatarTone('abc'));
+		expect(sectionTone({ id: 'abc', tone: 3 })).toBe(3);
+	});
+});

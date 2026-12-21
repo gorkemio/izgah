@@ -4,8 +4,16 @@ import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { canonicalResources, mediaAssets } from '../../src/lib/server/db/schema';
+import {
+	canonicalResources,
+	linkShares,
+	mediaAssets,
+	siteIcons,
+	users
+} from '../../src/lib/server/db/schema';
+import { _loadFeedPage } from '../../src/routes/(app)/+page.server';
 import { backfillMediaColours } from '../../src/lib/server/media/backfill';
+import { refreshSiteIcon } from '../../src/lib/server/media/site-icons';
 import {
 	AVATAR_SHAPE,
 	cleanupOrphanMediaAssets,
@@ -219,5 +227,107 @@ describe('UI v6 media pipeline (izgah-ui-v6.md §1, §2, §9)', () => {
 
 		const second = await backfillMediaColours({ storageDir: mediaDir });
 		expect(second).toEqual({ updated: 0, missing: 1, failed: 0 });
+	});
+
+	it('sends media, site and reading data with every feed card', async () => {
+		const preview = await storeAsset(await solidImage(1200, 630, [30, 90, 200]), mediaDir);
+		const icon = await storeAsset(await solidImage(48, 48, [200, 40, 40]), mediaDir, {
+			...AVATAR_SHAPE,
+			width: 64,
+			height: 64,
+			withoutEnlargement: true
+		});
+		const [author] = await testDb
+			.insert(users)
+			.values({ name: 'Ada', email: 'ada@example.com', role: 'member', isActive: true })
+			.returning();
+		const [withImage, withoutImage] = await testDb
+			.insert(canonicalResources)
+			.values([
+				{
+					canonicalUrl: 'https://news.example.com/a',
+					domain: 'news.example.com',
+					contentType: 'article',
+					unfurlStatus: 'ready',
+					thumbnailAssetKey: preview.assetKey,
+					contentText: 'x'.repeat(6000)
+				},
+				{
+					canonicalUrl: 'https://plain.example.org/b',
+					domain: 'plain.example.org',
+					unfurlStatus: 'ready'
+				}
+			])
+			.returning();
+		await testDb.insert(siteIcons).values({
+			domain: 'news.example.com',
+			assetKey: icon.assetKey,
+			status: 'ok'
+		});
+		await testDb.insert(linkShares).values([
+			{ resourceId: withImage.id, authorId: author.id, rawUrl: withImage.canonicalUrl },
+			{ resourceId: withoutImage.id, authorId: author.id, rawUrl: withoutImage.canonicalUrl }
+		]);
+
+		const page = await _loadFeedPage({
+			depends: () => {},
+			url: new URL('http://izgah.test/'),
+			viewerUserId: author.id,
+			viewerRole: 'member'
+		});
+		const byId = new Map(page.items.map((item) => [item.resource.id, item.resource]));
+
+		expect(byId.get(withImage.id)).toMatchObject({
+			readingMinutes: 5,
+			media: {
+				kind: 'cover',
+				placeholder: preview.placeholder,
+				lqip: preview.lqip,
+				accent: { h: preview.accent!.hue, c: preview.accent!.chroma / 1000 },
+				variants: [320, 640, 960]
+			},
+			site: {
+				iconKey: icon.assetKey,
+				iconPx: 48,
+				accent: { h: icon.accent!.hue, c: icon.accent!.chroma / 1000 }
+			}
+		});
+		expect(byId.get(withoutImage.id)).toMatchObject({
+			readingMinutes: null,
+			media: {
+				kind: 'tile-monogram',
+				placeholder: null,
+				lqip: null,
+				accent: null,
+				variants: [],
+				alt: null
+			},
+			site: { iconKey: null, iconPx: null, accent: null }
+		});
+	});
+
+	it('looks for icon candidates only when the stored icon is stale', async () => {
+		const png = await solidImage(48, 48, [20, 140, 220]);
+		let finderCalls = 0;
+		const finder = async () => {
+			finderCalls++;
+			return ['https://api.example.test/apple-touch-icon.png'];
+		};
+		const options = {
+			fetchBytes: async () => ({ status: 200, bytes: new Uint8Array(png) }),
+			mediaOptions: { storageDir: mediaDir, ...NO_DISK_GUARD }
+		};
+
+		expect(await refreshSiteIcon('api.example.test', finder, options)).toBe('ok');
+		expect(await refreshSiteIcon('api.example.test', finder, options)).toBe('fresh');
+		expect(finderCalls).toBe(1);
+
+		const [row] = await testDb
+			.select({ width: mediaAssets.width, accentHue: mediaAssets.accentHue })
+			.from(siteIcons)
+			.innerJoin(mediaAssets, eq(mediaAssets.assetKey, siteIcons.assetKey))
+			.where(eq(siteIcons.domain, 'api.example.test'));
+		expect(row.width).toBe(48);
+		expect(row.accentHue).not.toBeNull();
 	});
 });
