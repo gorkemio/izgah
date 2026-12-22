@@ -1,4 +1,5 @@
 /** Curator pick shapes shared by the server loaders and the components (izgah-curator-picks.md). */
+import { linkTitle } from '#lib/format/title.ts';
 import type { FeedResource } from '#lib/types/feed.ts';
 
 export const MAX_CURATOR_NOTE_LENGTH = 280;
@@ -37,5 +38,5 @@ export interface CuratorPickStrip {
 
 /** Display title of a picked resource, with the same fallbacks as the feed's link card. */
 export function pickTitle(resource: CuratorPickItem['resource']): string {
-	return resource.title || resource.siteName || resource.domain;
+	return resource.title ? linkTitle(resource) : resource.siteName || resource.domain;
 }

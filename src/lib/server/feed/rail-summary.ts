@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, exists, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
+import { linkMotif } from '#lib/feed/cini.ts';
 import { linkTint } from '#lib/feed/tint.ts';
 import { todayKey } from '#lib/format/date.ts';
 import { appTimeZone } from '#lib/instance.ts';
@@ -217,7 +218,11 @@ export async function getFeedRailSummary(executor: RailSummaryExecutor = db): Pr
 		if (!entry) continue;
 		const resource = toFeedResource(row);
 		entry.count = row.dayCount;
-		entry.links.push({ id: row.shareId, domain: row.domain, tint: linkTint(resource) });
+		entry.links.push({
+			id: row.shareId,
+			motif: linkMotif(resource),
+			tint: linkTint(resource)
+		});
 	}
 
 	return {

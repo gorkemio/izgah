@@ -17,6 +17,7 @@
 	import { extractShareFromText, firstUriFromUriList } from '#lib/share/paste.ts';
 	import { resolveShortcut } from '#lib/client/keyboard-filter.ts';
 	import { whenIdle } from '#lib/client/idle.ts';
+	import { nameLinkParts, resourceIdOf } from '#lib/client/page-transition.ts';
 	import { ThemeState, setThemeState } from '#lib/client/theme.svelte.ts';
 	import {
 		ShortcutPreference,
@@ -41,6 +42,9 @@
 	}
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
+
+	/** After this the first load's entrance is over, wherever it was (izgah-ui-v6.md §18.4). */
+	const ENTRANCE_MS = 1200;
 
 	let hydrated = $state(false);
 	const composer = setComposerController(new ComposerController());
@@ -123,6 +127,9 @@
 		// Stable hydration signal for tests and CSS (the share trigger is a button even without JS).
 		document.documentElement.dataset.hydrated = 'true';
 		shortcutPreference.load();
+		setTimeout(() => {
+			document.documentElement.dataset.entered = '';
+		}, ENTRANCE_MS);
 		if (data.composeRequested && !handledInitialCompose) {
 			handledInitialCompose = true;
 			// Feed pages focus their inline form; elsewhere the dialog opens (izgah-ui-v2 Karar 1).
@@ -322,14 +329,20 @@
 	/**
 	 * Moves focus after a client-side navigation without fighting SvelteKit's scroll handling:
 	 * - Back/forward (popstate): leave focus and the restored scroll position alone.
+	 * - The new page already focused one of its own fields: leave it there.
 	 * - URL with a #fragment: focus that target (SvelteKit already scrolled to it).
 	 * - Otherwise: focus the page heading without scrolling.
 	 */
 	function focusAfterNavigation(
 		navigationType: string | undefined,
-		hash: string | undefined
+		hash: string | undefined,
+		focusedBefore: Element | null
 	): void {
 		if (navigationType === 'popstate') {
+			return;
+		}
+		const focused = document.activeElement;
+		if (focused !== focusedBefore && focused?.closest('#main-content') && isEditable(focused)) {
 			return;
 		}
 		let target: HTMLElement | null = null;
@@ -378,27 +391,36 @@
 			return;
 		}
 
-		const isResourceTransition = Boolean(
-			fromPath?.startsWith('/resources/') || toPath?.startsWith('/resources/')
-		);
+		// The board's entrance belongs to the first load (izgah-ui-v6.md §18.4).
+		document.documentElement.dataset.entered = '';
+
 		// Reduced motion and the "Reduced" effect level skip the transition (izgah-ui-v5.md §7).
 		const canUseViewTransition =
-			isResourceTransition &&
-			typeof document.startViewTransition === 'function' &&
-			!effectsReduced();
+			typeof document.startViewTransition === 'function' && !effectsReduced();
 
 		const navigationType = navigation.type;
 		const targetHash = navigation.to?.url.hash;
+		const focusedBefore = document.activeElement;
 
 		if (!canUseViewTransition) {
 			void navigation.complete.then(() => {
-				focusAfterNavigation(navigationType, targetHash);
+				focusAfterNavigation(navigationType, targetHash, focusedBefore);
 			});
 			return;
 		}
 
 		const held = { superseded: false };
 		heldTransition = held;
+
+		// A link's cover and title flow into its page and back to where it was opened (§18.4).
+		const linkId = resourceIdOf(toPath) ?? resourceIdOf(fromPath);
+		const unname = [
+			linkId
+				? nameLinkParts(linkId, navigation.type === 'link' ? navigation.event.target : null)
+				: null
+		];
+		const isBack = navigation.type === 'popstate' && navigation.delta < 0;
+		document.documentElement.dataset.vt = isBack ? 'back' : 'forward';
 		// Aborted after its render (a newer navigation won): focus belongs to that navigation.
 		navigation.complete.catch(() => {
 			held.superseded = true;
@@ -416,6 +438,10 @@
 				}
 				resolve();
 				await navigation.complete;
+				focusAfterNavigation(navigationType, targetHash, focusedBefore);
+				if (linkId) {
+					unname.push(nameLinkParts(linkId));
+				}
 			});
 
 			void transition.finished
@@ -423,12 +449,11 @@
 					// An aborted navigation rejects the update callback; the transition is skipped.
 				})
 				.finally(() => {
-					for (const cardEl of document.querySelectorAll<HTMLElement>('[data-vt-card]')) {
-						cardEl.style.removeProperty('view-transition-name');
-						cardEl.removeAttribute('data-vt-card');
+					for (const remove of unname) {
+						remove?.();
 					}
-					if (!held.superseded) {
-						focusAfterNavigation(navigationType, targetHash);
+					if (!heldTransition) {
+						delete document.documentElement.dataset.vt;
 					}
 				});
 		});

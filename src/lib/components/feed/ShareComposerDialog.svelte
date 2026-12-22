@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import DialogClose from '#lib/components/platform/DialogClose.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { contentTypeLabel } from '#lib/types/feed.ts';
@@ -80,6 +81,9 @@
 	}: Props = $props();
 
 	const inlineMode = $derived(variant !== 'dialog');
+	const viewer = $derived(
+		(page.data as { user?: { id: string; name: string; avatarAssetKey: string | null } }).user
+	);
 	const controller = getComposerController();
 	let rootEl = $state<HTMLElement | null>(null);
 	let urlInputEl = $state<HTMLInputElement | null>(null);
@@ -99,6 +103,8 @@
 	let selectedContentType = $state('');
 	let silentMode = $state(false);
 	let submitting = $state(false);
+	/** Focused after a share but still folded; typing or a click opens it again. */
+	let rested = $state(false);
 	let errorMessage = $state<string | null>(null);
 	let fieldErrors = $state<Record<string, string[]>>({});
 	let hasClientFeedback = $state(false);
@@ -370,6 +376,11 @@
 				}
 				resetForm();
 				open = false;
+				if (variant === 'feed') {
+					// Ready for the next link, but folded, so the new entry's place is in view.
+					rested = true;
+					urlInputEl?.focus({ preventScroll: true });
+				}
 				toasts.push(t('composer.shared'), {
 					tone: 'success',
 					action:
@@ -380,9 +391,6 @@
 				await invalidate('app:feed');
 				if (navigateHomeOnSuccess) {
 					await goto('/');
-				}
-				if (variant === 'feed') {
-					urlInputEl?.focus({ preventScroll: true });
 				}
 			}
 		};
@@ -418,6 +426,14 @@
 				{t('composer.urlLabel')}
 			</label>
 			<div class="composer-url-row">
+				{#if variant === 'feed' && viewer}
+					<MemberAvatar
+						id={viewer.id}
+						name={viewer.name}
+						avatarAssetKey={viewer.avatarAssetKey}
+						class="size-9 text-[13px]"
+					/>
+				{/if}
 				<!-- svelte-ignore a11y_autofocus -->
 				<input
 					bind:this={urlInputEl}
@@ -626,6 +642,9 @@
 		id="share-composer-inline"
 		class="inline-composer-card is-feed"
 		class:has-error={Boolean(displayedErrorMessage)}
+		class:is-rested={rested}
+		onpointerdown={() => (rested = false)}
+		onfocusout={() => (rested = false)}
 		aria-labelledby={titleId}
 	>
 		{@render formContent(undefined)}
@@ -650,18 +669,17 @@
 	/* Feed variant (izgah-ui-v5.md §5.3): a card collapsed to the URL row until focused, filled or
 	   showing an error; it expands in place with the accent focus halo. */
 	.inline-composer-card.is-feed {
-		margin-block-end: var(--space-2);
-		padding: var(--space-2);
+		padding: 10px;
 		background: var(--card);
 		border: 1px solid var(--hairline);
-		border-radius: var(--radius-xl);
+		border-radius: var(--radius-2xl);
 		box-shadow: var(--elevation-sm);
 		transition: box-shadow var(--dur-fast) var(--ease);
 	}
 
 	.inline-composer-card.is-feed:focus-within {
 		box-shadow:
-			0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent),
+			0 0 0 1px var(--primary),
 			0 0 0 4px color-mix(in oklab, var(--primary) 12%, transparent);
 	}
 
@@ -681,7 +699,11 @@
 	}
 
 	.is-feed .url-input {
+		flex: 1;
 		min-inline-size: 0;
+		min-block-size: 40px;
+		padding-inline: 4px;
+		font-size: 16px;
 		border-color: transparent;
 		background: transparent;
 		box-shadow: none;
@@ -718,14 +740,14 @@
 		display: none;
 	}
 
-	.is-feed:focus-within :global(.composer-more),
+	.is-feed:focus-within:not(.is-rested) :global(.composer-more),
 	.is-feed:has(input[name='url']:not(:placeholder-shown)) :global(.composer-more),
 	.is-feed.has-error :global(.composer-more) {
 		display: grid;
 		gap: var(--space-4);
 	}
 
-	.is-feed:focus-within .composer-actions,
+	.is-feed:focus-within:not(.is-rested) .composer-actions,
 	.is-feed:has(input[name='url']:not(:placeholder-shown)) .composer-actions,
 	.is-feed.has-error .composer-actions {
 		display: flex;

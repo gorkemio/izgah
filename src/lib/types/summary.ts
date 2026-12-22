@@ -1,4 +1,5 @@
 /** What the home page's board shows about the week (docs/designs/izgah-ui-v6.md §18.2). */
+import type { Motif } from '#lib/feed/cini.ts';
 import type { FeedResource } from '#lib/types/feed.ts';
 
 export const WEEK_DAYS = 7;
@@ -14,10 +15,9 @@ export interface SummaryMember {
 export interface WeekLink {
 	/** The share's id. */
 	id: string;
-	/** Decides the tile's motif. */
-	domain: string;
-	/** Value for `--tint`; null is neutral. */
-	tint: string | null;
+	motif: Motif;
+	/** Value for `--tint`. */
+	tint: string;
 }
 
 export interface WeekDay {

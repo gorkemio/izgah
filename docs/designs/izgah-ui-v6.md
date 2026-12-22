@@ -324,7 +324,7 @@ Numbers are 21st.dev component ids. Licences were checked on 2026-12-21 and are 
 ### 17.3 Not adopted
 
 *   **`link-preview` (Aceternity):** sends every link to microlink.io from the browser.
-*   **Blur Fade (Magic UI):** animates `filter: blur`. Entries do settle into place while scrolling (§18.4), with `transform` and `opacity` only and never hiding text.
+*   **Blur Fade (Magic UI):** animates `filter: blur`. Entries do settle into place while scrolling (§18.4), with `transform` only, so text at the edge of the screen keeps its contrast.
 *   **Morphing Dialog (Motion Primitives):** needs framer-motion; 54024 does the same natively.
 *   **Tweet cards:** fetch from X while the page renders; the social quote is built from unfurled data.
 *   **Count-up tickers:** count from zero whenever a number comes into view.
@@ -365,7 +365,7 @@ The feed was calm but plain: one column of identical cards and an empty right ha
 └────────┴────────────────────────────┴────────────┘
 ```
 
-*   **Grid:** container queries, not viewport queries. The main column is at most 760 px, the side column 272 to 320 px, and the side column shows when the container is at least 940 px wide. Below that its modules become one sideways-scrolling row between the board and the feed.
+*   **Grid:** container queries, not viewport queries. The main column is at most 760 px, the side column 272 to 320 px, and the side column shows when the container is at least 940 px wide. Below that its modules become one sideways-scrolling row between the board and the feed; there Popular ends after three rows and Sections after four, so the feed stays close.
 *   **Reading pane:** opening an entry at ≥ 1280 px docks the pane, which narrows the container, so the side column gives way by itself; from about 1680 px both fit. While the pane is docked the modules are hidden rather than moved into the row, so the entry being read stays where it was.
 *   **Order in the document:** heading, composer, board, side modules, filter, feed. The visual order follows it at every width.
 *   **Section pages** keep the feed without a board.
@@ -375,7 +375,7 @@ Modules:
 | Module | Shows | Behaviour |
 | :--- | :--- | :--- |
 | Picks deck | The last five picks as large covers with the curator's note | A native scroll-snap track with previous and next buttons, one marker per pick and arrow keys; it never moves by itself. Without picks it shows the week's most discussed link, and admins keep their hint |
-| Week rhythm | One tile per link of the last seven days, stacked by day, in the link's own colour and motif | A column names its day and count and leads to that day in the feed; today's label is jade. Tiles thin out when a day has many links |
+| Week rhythm | One tile per link of the last seven days, stacked by day, in the link's own colour and motif, under the week's total | The day under the pointer or the focus replaces the total; a day that is on the page leads to its heading in the feed. Today's label is jade. Tiles thin out when a day has many links |
 | Today | Links and comments so far, and who shared | Numbers change in place |
 | Popular | Five links ranked by the last seven days' comments and likes, with small covers | Rows glide when the ranking changes |
 | People | Up to five members by links shared this week | |
@@ -386,14 +386,16 @@ Modules:
 Every entry reads in the same order: the link (its picture, then its facts, title and description), the person (avatar, name, time, sections, note), the actions. The document order is the visual order.
 
 *   **Frame:** the card is a mat around its picture: 8 px of the card's own surface, tinted 8 % with the link's colour, then the picture with the concentric inner radius.
-*   **Lead:** the first link of a day with a good wide image (stored at 1000 px or more) spans the column with the picture on top. A 1.91:1 cover is never cropped.
+*   **Lead:** the first link of a day with a good wide image (stored at 1000 px or more) spans the column with the picture on top. A 1.91:1 cover is never cropped. A link whose picture is already large in the deck does not lead its day; it takes the split form.
 *   **Split:** other wide entries put the picture at the start and the text beside it; under 560 px of card width the picture goes on top.
-*   **Pair:** consecutive entries of one day without a wide image of their own (videos, repositories, social posts, small images, no image) stand side by side. `src/lib/feed/pack-rows.ts` only groups neighbours, so the order, `j`/`k` and the last-visit marker do not change.
+*   **Pair:** consecutive entries of one day without a wide image of their own (videos, repositories, social posts, small images, no image) stand side by side. `src/lib/feed/pack-rows.ts` only groups neighbours, so the order, `j`/`k` and the last-visit marker do not change. An odd run gives its first entry a row of its own, so a new link never moves the pairs below it.
 *   **Çini tile:** a link without a picture gets a wall of tiles: one motif drawn from its domain (`src/lib/feed/cini.ts`), mirrored in both directions, in two flat tones of the site icon's colour, with the icon or the monogram on a plate in the middle. A site without an icon takes one of the eight avatar tones from its domain, as members do; a monochrome icon keeps neutral tiles. The same motif is the link's tile in the week rhythm.
 *   **Repository:** a çini tile in the owner avatar's colour with that avatar on the plate; then `owner/name`, description, language, stars and topics.
 *   **Video:** a 16:9 poster with letterbox bars trimmed at ingest, a play mark and the length.
 *   **Social post:** the post's text set large instead of a picture.
 *   **Badges** ("New", "Pick") sit on the picture, on a solid ground.
+*   **Titles** drop the site name that many pages append ("… | Quanta Magazine"), as the facts line already names the site (`src/lib/format/title.ts`).
+*   **Without a colour** of its own a link keeps a plain card and cool grey tiles.
 *   The picture opens the entry: the reading pane where it docks, otherwise the resource page. The title still opens the site.
 
 ### 18.4 Motion
@@ -401,12 +403,12 @@ Every entry reads in the same order: the link (its picture, then its facts, titl
 | Moment | Motion | Duration | Reduced |
 | :--- | :--- | :--- | :--- |
 | First load of the board | Modules rise, the week's tiles land day by day, the deck fans out; once per page load, never on Back | ≤ 700 ms in all | none |
-| An entry scrolls into view | Settles by a few pixels and to full opacity, driven by the scroll position; text is readable throughout | with the scroll | none |
+| An entry scrolls into view | Rises by a few pixels and grows to its size, driven by the scroll position; it never fades, as an entry can rest at the edge | with the scroll | none |
 | Deck | Covers turn towards the middle as they pass it, driven by the scroll position | with the scroll | flat covers |
 | Cover under a fine pointer | Tilts by at most 5° and follows on a spring | spring | none |
 | List highlight | Glides to the row under the pointer, fades out when it leaves | spring / 80 ms | static |
-| Own new share | The card leaves the composer and lands in its place, with a jade trail behind it | 600 ms | appears in place |
-| Any page to any page | The page changes with a short directional fade while the rail stays still; a link's cover and title flow into its page and back | 260 ms | none |
+| Own new share | The composer folds, the card leaves it and lands in its place, with a jade trail behind it | 600 ms | appears in place |
+| Any page to any page | The page changes with a short directional fade while the rail stays still; a link's cover and title flow into its page and back to where it was opened | 270 ms, 340 ms for the cover | none |
 | Theme switch (wave 2) | The new theme opens as a circle from the control (`clip-path`) | 400 ms | cross-fade or none |
 
 Rules:

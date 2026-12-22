@@ -59,9 +59,13 @@
 		min-inline-size: 0;
 	}
 
+	/* In line with the feed column below. */
 	.section-breadcrumb {
 		display: flex;
 		align-items: center;
+		inline-size: 100%;
+		max-inline-size: var(--feed-w);
+		margin-inline: auto;
 	}
 
 	.back-link {
