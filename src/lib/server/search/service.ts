@@ -19,6 +19,10 @@ import { getResourceShareReferences } from '#lib/server/links/service.ts';
 import {
 	iconAssets,
 	iconAssetJoinOn,
+	ownerIconAssetJoinOn,
+	ownerIconAssets,
+	ownerIconJoinOn,
+	ownerIcons,
 	resourceCardColumns,
 	siteIconJoinOn,
 	thumbnailJoinOn,
@@ -358,6 +362,8 @@ export async function searchResources(input: {
 		.leftJoin(mediaAssets, thumbnailJoinOn)
 		.leftJoin(siteIcons, siteIconJoinOn)
 		.leftJoin(iconAssets, iconAssetJoinOn)
+		.leftJoin(ownerIcons, ownerIconJoinOn)
+		.leftJoin(ownerIconAssets, ownerIconAssetJoinOn)
 		.where(and(...shareScopeConditions))
 		.orderBy(
 			desc(shareNoteMatchedExpr),

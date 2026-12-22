@@ -6,6 +6,10 @@ import { and, count, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm'
 import {
 	iconAssets,
 	iconAssetJoinOn,
+	ownerIconAssetJoinOn,
+	ownerIconAssets,
+	ownerIconJoinOn,
+	ownerIcons,
 	resourceCardColumns,
 	siteIconJoinOn,
 	thumbnailJoinOn,
@@ -233,6 +237,8 @@ export async function listCuratorPicks(
 		.leftJoin(mediaAssets, thumbnailJoinOn)
 		.leftJoin(siteIcons, siteIconJoinOn)
 		.leftJoin(iconAssets, iconAssetJoinOn)
+		.leftJoin(ownerIcons, ownerIconJoinOn)
+		.leftJoin(ownerIconAssets, ownerIconAssetJoinOn)
 		.where(and(...conditions))
 		.orderBy(desc(curatorPicks.createdAt), desc(curatorPicks.id))
 		.limit(limit + 1);

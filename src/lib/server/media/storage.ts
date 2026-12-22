@@ -276,6 +276,15 @@ export const SITE_ICON_SHAPE: ImageShape = {
 	quality: 90
 };
 
+/** Avatars of repository owners (izgah-ui-v6.md §18.6), drawn larger than a site icon. */
+export const OWNER_ICON_SHAPE: ImageShape = {
+	width: 128,
+	height: 128,
+	fit: 'cover',
+	withoutEnlargement: true,
+	quality: 88
+};
+
 /** Profile photos (izgah-ui-v5.md §10.2): a centre-cropped 256×256 square. */
 export const AVATAR_SHAPE: ImageShape = {
 	width: 256,
