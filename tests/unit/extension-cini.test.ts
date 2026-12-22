@@ -1,13 +1,35 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { build } from 'esbuild';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import * as extension from '../../extensions/src/lib/cini';
-import { iconTint } from '../../extensions/src/lib/page-icon';
 import { linkMotif, motifOf, MOTIFS } from '../../src/lib/feed/cini';
 import { avatarTone, initials } from '../../src/lib/format/avatar';
 import { SECTION_ICONS } from '../../src/lib/sections/icons';
 import { extractImageColours } from '../../src/lib/server/media/colour';
+
+/**
+ * Loads a module of the extensions without their tsconfig.json: that one extends a file which only
+ * exists after `pnpm install` in extensions/, and this suite also runs without it (CI's Core job).
+ */
+async function load<T>(file: string): Promise<T> {
+	const { outputFiles } = await build({
+		entryPoints: [path.resolve(file)],
+		bundle: true,
+		format: 'esm',
+		write: false,
+		tsconfigRaw: {}
+	});
+	const code = Buffer.from(outputFiles[0].contents).toString('base64');
+	return import(/* @vite-ignore */ `data:text/javascript;base64,${code}`) as Promise<T>;
+}
+
+const extension = await load<typeof import('../../extensions/src/lib/cini')>(
+	'extensions/src/lib/cini.ts'
+);
+const { iconTint } = await load<typeof import('../../extensions/src/lib/page-icon')>(
+	'extensions/src/lib/page-icon.ts'
+);
 
 const read = (file: string) => fs.readFileSync(path.resolve(file), 'utf8');
 
