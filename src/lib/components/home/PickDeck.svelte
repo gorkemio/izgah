@@ -7,6 +7,11 @@
   Adapted from educlopez/smoothui packages/smoothui/components/coverflow-carousel (MIT, © 2024 Eduardo
   Calvo); found via https://21st.dev/@educalvolpz/components/coverflow-carousel
 -->
+<script module lang="ts">
+	/** The card the visitor left the deck at, so that Back finds the opened cover in its place. */
+	let leftAt = 0;
+</script>
+
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Award from '@lucide/svelte/icons/award';
@@ -58,7 +63,7 @@
 	);
 
 	let track = $state<HTMLElement | null>(null);
-	let position = $state(0);
+	let position = $state(leftAt);
 	const active = $derived(Math.min(position, slides.length - 1));
 	const tint = $derived(slides[active] ? linkTint(slides[active].resource) : undefined);
 
@@ -68,12 +73,18 @@
 
 	function handleScroll(): void {
 		if (!track) return;
-		position = Math.round(track.scrollLeft / track.clientWidth);
+		position = leftAt = Math.round(track.scrollLeft / track.clientWidth);
 		clearTimeout(settle);
 		settle = setTimeout(() => {
 			target = null;
 		}, 120);
 	}
+
+	$effect(() => {
+		if (track && leftAt > 0) {
+			track.scrollTo({ left: leftAt * track.clientWidth, behavior: 'instant' });
+		}
+	});
 
 	function goTo(index: number): void {
 		if (!track || index < 0 || index >= slides.length) return;
