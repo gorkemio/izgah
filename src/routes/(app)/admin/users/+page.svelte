@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { copyText } from '#lib/client/copy.ts';
 	import DialogHeader from '#lib/components/platform/DialogHeader.svelte';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import { cssText, t } from '#lib/i18n/index.ts';
@@ -96,15 +97,7 @@
 			return;
 		}
 
-		let copied = false;
-		try {
-			if (navigator.clipboard?.writeText) {
-				await navigator.clipboard.writeText(text);
-				copied = true;
-			}
-		} catch {
-			copied = false;
-		}
+		const copied = await copyText(text);
 
 		copyRepeatToggle = !copyRepeatToggle;
 		const baseText = copied ? t('error.copied') : t('error.copyManually');

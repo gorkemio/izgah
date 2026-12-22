@@ -192,6 +192,10 @@ test.describe('Living board (docs/designs/izgah-ui-v6.md §18)', () => {
 		expect(sideBox && cardBox && sideBox.x >= cardBox.x + cardBox.width).toBe(true);
 
 		await card.getByRole('button', { name: 'Paylaşım işlemleri' }).click();
+		// A click on a menu that still opens makes Playwright scroll the page, which closes the menu.
+		await card
+			.locator('[popover]:popover-open')
+			.evaluate((menu) => Promise.all(menu.getAnimations().map(({ finished }) => finished)));
 		await card.getByRole('link', { name: /^Önizle —/ }).click();
 		await expect(page.locator('dialog.side-peek-dialog.is-docked')).toBeVisible();
 		await expect(side).toBeHidden();

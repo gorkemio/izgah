@@ -7,7 +7,7 @@
 	import SectionMark from '#lib/components/sections/SectionMark.svelte';
 	import { sectionTone } from '#lib/format/avatar.ts';
 	import { t } from '#lib/i18n/index.ts';
-	import AnimatedNumber from '#lib/motion/AnimatedNumber.svelte';
+	import NumberRoll from '#lib/motion/NumberRoll.svelte';
 	import { glide } from '#lib/motion/pointer.ts';
 	import type { FeedSummary } from '#lib/types/summary.ts';
 	import PopularLinks from './PopularLinks.svelte';
@@ -22,11 +22,11 @@
 	<h2>{t('home.today')}</h2>
 	<div class="today-numbers">
 		<p>
-			<AnimatedNumber value={summary.todayShares} class="today-number" />
+			<NumberRoll value={summary.todayShares} class="today-number" />
 			<span>{t('home.linksUnit', { count: summary.todayShares })}</span>
 		</p>
 		<p>
-			<AnimatedNumber value={summary.todayComments} class="today-number" />
+			<NumberRoll value={summary.todayComments} class="today-number" />
 			<span>{t('home.commentsUnit', { count: summary.todayComments })}</span>
 		</p>
 	</div>

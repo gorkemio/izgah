@@ -3,7 +3,11 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import { page } from '$app/state';
+	import { originOf } from '#lib/client/theme-reveal.ts';
 	import { getThemeState, type ThemeChoice } from '#lib/client/theme.svelte.ts';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import Moon from '@lucide/svelte/icons/moon';
+	import Sun from '@lucide/svelte/icons/sun';
 
 	interface Props {
 		/** Server-rendered choice; the shared ThemeState wins once it exists. */
@@ -19,15 +23,15 @@
 	const returnTo = $derived(`${page.url.pathname}${page.url.search}`);
 
 	const options = [
-		['system', t('theme.system')],
-		['light', t('theme.light')],
-		['dark', t('theme.dark')]
+		['system', t('theme.system'), Monitor],
+		['light', t('theme.light'), Sun],
+		['dark', t('theme.dark'), Moon]
 	] as const;
 
 	// Works without JS (POST + 303); with JS the page is not reloaded (izgah-ui-v2 §9).
-	const handleEnhance: SubmitFunction = ({ formData }) => {
+	const handleEnhance: SubmitFunction = ({ formData, formElement }) => {
 		const chosen = String(formData.get('theme') ?? 'system') as ThemeChoice;
-		themeState?.apply(chosen);
+		themeState?.apply(chosen, originOf(formElement.querySelector('label:has(:checked)')));
 		return async ({ result, update }) => {
 			if (result.type !== 'success') {
 				toasts.push(t('theme.saveFailed'), { tone: 'error' });
@@ -47,7 +51,7 @@
 	<fieldset>
 		<legend>{legend}</legend>
 		<div class="theme-options">
-			{#each options as [value, label] (value)}
+			{#each options as [value, label, Icon] (value)}
 				<label class="theme-option">
 					<input
 						type="radio"
@@ -56,6 +60,7 @@
 						checked={current === value}
 						onchange={(event) => event.currentTarget.form?.requestSubmit()}
 					/>
+					{#if variant === 'menu'}<Icon class="size-3.5" aria-hidden="true" />{/if}
 					<span>{label}</span>
 				</label>
 			{/each}
@@ -85,44 +90,60 @@
 			border-color var(--dur-fast) var(--ease);
 	}
 
-	/* Account menu: compact vertical list between hairlines. */
+	/* Account menu: three equal segments between hairlines; the radio covers its segment. */
 	.is-menu fieldset {
-		margin: var(--space-1) 0;
-		padding: var(--space-2) 0;
+		margin-block: 5px;
+		padding: 5px 2px 7px;
 		border-block: 1px solid var(--hairline);
 	}
 
 	.is-menu legend {
-		padding-inline: var(--space-2);
-		margin-block-end: var(--space-1);
-		font-family: var(--font-sans);
-		font-size: 0.75rem;
-		font-weight: 600;
+		float: inline-start;
+		inline-size: 100%;
+		padding: 3px 6px 6px;
+		font-size: 0.6875rem;
+		font-weight: 500;
 		color: var(--muted-foreground);
 	}
 
 	.is-menu .theme-options {
+		clear: both;
 		display: grid;
+		grid-template-columns: repeat(3, 1fr);
 		gap: 2px;
+		padding: 2px;
+		background: var(--muted);
+		border-radius: 9px;
 	}
 
 	.is-menu .theme-option {
-		display: flex;
-		min-block-size: 32px;
-		padding: 0 var(--space-2);
+		position: relative;
+		justify-content: center;
+		gap: 5px;
+		min-block-size: 28px;
+		font-size: 0.75rem;
 		color: var(--muted-foreground);
-		border-radius: var(--radius-md);
+		border-radius: 7px;
+	}
+
+	.is-menu .theme-option input {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		appearance: none;
+		border-radius: 7px;
+		cursor: pointer;
 	}
 
 	.is-menu .theme-option:hover {
-		background: var(--accent);
 		color: var(--foreground);
 	}
 
-	.is-menu .theme-option:has(input:checked) {
-		background: var(--accent);
+	.is-menu .theme-option:has(:checked) {
+		font-weight: 500;
 		color: var(--foreground);
-		font-weight: 600;
+		background: var(--card);
+		box-shadow: var(--edge), var(--elevation-sm);
 	}
 
 	/* Settings: a plain radio list (izgah-ui-v4 §7), native radios with visible labels. */
@@ -162,8 +183,16 @@
 	}
 
 	@media (pointer: coarse) {
-		.is-list .theme-option {
+		.theme-form .theme-option {
 			min-block-size: 44px;
+		}
+	}
+
+	@media (forced-colors: active) {
+		.is-menu .theme-option:has(:checked) {
+			forced-color-adjust: none;
+			color: HighlightText;
+			background: Highlight;
 		}
 	}
 </style>

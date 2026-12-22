@@ -1,215 +1,255 @@
+<!--
+  The bell: its count, the poll behind it and the panel it opens (izgah-ui-v6.md §17.2). Opening the
+  panel is reading, so the count leaves at once; the dots in the list stay until it closes, and only
+  then is everything it showed marked read.
+
+  Adapted from xevrion/ui-lab components/ui/notification-bell.tsx (MIT, © 2026 Yash Bavadiya); found
+  via https://21st.dev/@xevrion/components/xevrion-notification-bell
+-->
 <script lang="ts">
-	import { EmptyState } from '#lib/components/ui/empty/index.ts';
-	import CheckCheck from '@lucide/svelte/icons/check-check';
-	import { t } from '#lib/i18n/index.ts';
-	import { formatWhen } from '#lib/format/date.ts';
-	import { startVisibilityPoller } from '#lib/client/visibility-poller.ts';
 	import Bell from '@lucide/svelte/icons/bell';
-	import * as Popover from '#lib/components/ui/popover/index.ts';
-	import { Tween } from 'svelte/motion';
-	import { cubicOut } from 'svelte/easing';
-	import { DURATION, duration } from '#lib/motion/index.ts';
-	import type { NotificationFeedItem } from '#lib/server/interactions/service.ts';
+	import PopoverPanel from '#lib/components/platform/PopoverPanel.svelte';
+	import { toasts } from '#lib/client/toast.svelte.ts';
+	import { startVisibilityPoller } from '#lib/client/visibility-poller.ts';
+	import { t } from '#lib/i18n/index.ts';
+	import { effectsReduced } from '#lib/motion/index.ts';
+	import NumberRoll from '#lib/motion/NumberRoll.svelte';
+	import type {
+		NotificationFeedItem,
+		NotificationListResult
+	} from '#lib/server/interactions/service.ts';
 
 	const POLL_INTERVAL_MS = 60_000;
 	const VISIBILITY_MIN_ELAPSED_MS = 15_000;
+	/** Swings that die away: a bell needs several beats to read as ringing. */
+	const SWING = ['0deg', '14deg', '-12deg', '8deg', '-5deg', '2deg', '0deg'];
 
 	let unreadCount = $state(0);
-	// The badge rolls to new counts (izgah-ui-v5.md §6, "Counters and badges").
-	const badgeCount = Tween.of(() => unreadCount, {
-		duration: () => duration(DURATION.slow),
-		easing: cubicOut
-	});
-	let items = $state<NotificationFeedItem[]>([]);
-	let loadError = $state(false);
-	let markingAll = $state(false);
-	let hasLoadedOnce = $state(false);
-	let mutationEpoch = 0;
-
-	const triggerLabel = $derived(
-		unreadCount > 0 ? t('notif.labelUnread', { count: unreadCount }) : t('notif.label')
-	);
-
-	const formatTrRelativeOrDate = formatWhen;
-
 	let open = $state(false);
-	function close(): void {
-		open = false;
+	/** The panel's list; null until it has loaded once. */
+	let items = $state.raw<NotificationFeedItem[] | null>(null);
+	let loadError = $state(false);
+	let bellEl = $state<HTMLElement | null>(null);
+	/** The newest notification so far; undefined until the first poll. */
+	let newestAt: string | undefined;
+	/** Raised by every change made here, so an answer from before it is dropped. */
+	let epoch = 0;
+
+	const badge = $derived(open ? 0 : unreadCount);
+	const label = $derived(badge > 0 ? t('notif.labelUnread', { count: badge }) : t('notif.label'));
+
+	type PanelModule = typeof import('./NotificationPanel.svelte');
+	let panelModule = $state<Promise<PanelModule> | null>(null);
+
+	async function request(query = '', init: RequestInit = {}): Promise<Response> {
+		const response = await fetch(`/api/internal/notifications${query}`, {
+			...init,
+			headers: { Accept: 'application/json', ...init.headers }
+		});
+		if (!response.ok) {
+			throw new Error(`notifications answered ${response.status}`);
+		}
+		return response;
 	}
 
-	async function fetchUnreadNotifications(): Promise<void> {
-		const requestEpoch = mutationEpoch;
+	async function poll(): Promise<void> {
+		const asked = epoch;
 		try {
-			const response = await fetch('/api/internal/notifications', {
-				method: 'GET',
-				headers: {
-					Accept: 'application/json'
+			const data = (await (await request()).json()) as NotificationListResult;
+			if (asked !== epoch) {
+				return;
+			}
+			unreadCount = data.unreadCount;
+			const newest = data.notifications[0];
+			if (newest && newestAt !== undefined && newest.createdAt > newestAt) {
+				ring(newest.message);
+				if (open) {
+					void load();
 				}
-			});
-			if (!response.ok) {
-				loadError = true;
-				return;
 			}
-			const data = (await response.json()) as {
-				unreadCount?: number;
-				notifications?: NotificationFeedItem[];
-			};
-			if (requestEpoch !== mutationEpoch) {
-				return;
+			newestAt =
+				newest && newest.createdAt > (newestAt ?? '') ? newest.createdAt : (newestAt ?? '');
+		} catch {
+			// The next poll tries again; the panel reports its own failures.
+		}
+	}
+
+	function ring(message: string): void {
+		toasts.announce(message);
+		if (!effectsReduced()) {
+			bellEl?.animate(
+				SWING.map((rotate) => ({ rotate })),
+				{ duration: 500, easing: 'ease-in-out' }
+			);
+		}
+	}
+
+	async function load(): Promise<void> {
+		const asked = epoch;
+		try {
+			const data = (await (await request('?scope=all')).json()) as NotificationListResult;
+			if (asked === epoch) {
+				items = data.notifications;
+				unreadCount = data.unreadCount;
 			}
-			unreadCount = typeof data.unreadCount === 'number' ? data.unreadCount : 0;
-			items = Array.isArray(data.notifications) ? data.notifications : [];
 			loadError = false;
-			hasLoadedOnce = true;
 		} catch {
 			loadError = true;
 		}
 	}
 
-	/** Returns false when the server did not confirm the change, so callers can roll back (F16). */
-	async function markRead(
-		payload: { notificationIds?: string[]; markAll?: boolean },
-		options?: { keepalive?: boolean }
-	): Promise<boolean> {
-		mutationEpoch += 1;
-		try {
-			const response = await fetch('/api/internal/notifications', {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Accept: 'application/json'
-				},
-				body: JSON.stringify(payload),
-				keepalive: options?.keepalive
-			});
-			if (!response.ok) {
-				return false;
-			}
-			const data = (await response.json()) as {
-				updatedCount?: number;
-				unreadCount?: number;
-			};
-			if (typeof data.unreadCount === 'number') {
-				unreadCount = data.unreadCount;
-			}
-			return true;
-		} catch {
-			return false;
-		}
-	}
-
-	function handleNotificationClick(notificationId: string, close: () => void): void {
-		items = items.filter((item) => item.id !== notificationId);
-		unreadCount = Math.max(unreadCount - 1, 0);
-		void markRead({ notificationIds: [notificationId] }, { keepalive: true });
-		close();
-	}
-
-	async function handleMarkAllRead(): Promise<void> {
-		if (markingAll || items.length === 0) {
+	/** Marks what the panel has shown as read; what arrives after the newest of it stays unread. */
+	async function markSeen(): Promise<void> {
+		const shown = items;
+		if (!shown?.some((item) => item.isUnread)) {
 			return;
 		}
-		markingAll = true;
-		const previousItems = items;
-		const previousUnreadCount = unreadCount;
-		items = [];
+		const before = unreadCount;
+		epoch += 1;
+		items = shown.map((item) => ({ ...item, isUnread: false }));
 		unreadCount = 0;
-
-		const confirmed = await markRead({ markAll: true });
-		if (!confirmed) {
-			items = previousItems;
-			unreadCount = previousUnreadCount;
+		try {
+			const response = await request('', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ markAll: true, upTo: shown[0]?.createdAt }),
+				// Opening a notification leaves the page.
+				keepalive: true
+			});
+			unreadCount = ((await response.json()) as { unreadCount: number }).unreadCount;
+		} catch {
+			// Not confirmed: they are still unread (F16).
+			items = shown;
+			unreadCount = before;
 		}
-		markingAll = false;
 	}
+
+	function warmUp(): void {
+		panelModule ??= import('./NotificationPanel.svelte').catch((error: unknown) => {
+			panelModule = null;
+			throw error;
+		});
+	}
+
+	let wasOpen = false;
+	$effect(() => {
+		if (open === wasOpen) {
+			return;
+		}
+		wasOpen = open;
+		if (open) {
+			warmUp();
+			void load();
+		} else {
+			void markSeen();
+		}
+	});
 
 	$effect(() => {
 		const poller = startVisibilityPoller({
 			intervalMs: POLL_INTERVAL_MS,
 			minElapsedOnVisibleMs: VISIBILITY_MIN_ELAPSED_MS,
 			immediate: true,
-			run: async () => {
-				await fetchUnreadNotifications();
-			}
+			run: poll
 		});
-		return () => {
-			poller.stop();
-		};
+		return () => poller.stop();
 	});
 </script>
 
-<Popover.Root bind:open>
-	<Popover.Trigger
-		class="notification-bell-trigger group/bell relative flex items-center gap-2.5 rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground max-md:size-9 max-md:justify-center md:min-h-8 md:w-full md:px-2.5 pointer-coarse:min-h-11 data-open:bg-sidebar-accent data-open:text-foreground"
-		aria-label={triggerLabel}
-	>
-		<Bell class="size-[15px] shrink-0 max-md:size-[18px]" aria-hidden="true" />
+<PopoverPanel
+	id="notification-bell-popover"
+	bind:open
+	iconOnly
+	triggerLabel={label}
+	triggerProps={{ onpointerenter: warmUp, onfocus: warmUp }}
+	triggerClass="relative flex items-center gap-2.5 rounded-lg border-0 p-0 text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground max-md:size-9 max-md:justify-center md:min-h-8 md:w-full md:justify-start md:px-2.5 pointer-coarse:min-h-11 data-open:bg-sidebar-accent data-open:text-foreground"
+	panelClass="notification-panel"
+	panelLabel={t('notif.label')}
+	placement="beside"
+>
+	{#snippet trigger()}
+		<span bind:this={bellEl} class="bell shrink-0">
+			<Bell class="size-[15px] max-md:size-[18px]" aria-hidden="true" />
+		</span>
 		<span class="text-[13px] tracking-[-0.005em] max-md:sr-only">{t('notif.label')}</span>
-		{#if unreadCount > 0}
-			<span
-				class="notification-badge ml-auto text-[11px] font-medium text-primary tabular-nums max-md:absolute max-md:top-1 max-md:right-1 max-md:grid max-md:min-w-4 max-md:place-items-center max-md:rounded-full max-md:bg-primary max-md:px-1 max-md:text-[10px] max-md:text-primary-foreground"
-				aria-hidden="true"
-			>
-				{Math.round(badgeCount.current)}
+		{#if badge > 0}
+			<span class="notification-badge" aria-hidden="true">
+				<NumberRoll value={badge} decorative />
 			</span>
 		{/if}
-	</Popover.Trigger>
-	<Popover.Content
-		id="notification-bell-popover"
-		side="right"
-		align="start"
-		sideOffset={10}
-		collisionPadding={12}
-		class="w-[340px] max-w-[calc(100vw-24px)] gap-0 rounded-xl border border-hairline p-0 shadow-lg ring-0"
-	>
-		<div class="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-			<h2 class="text-[14px] font-semibold tracking-[-0.01em]">{t('notif.label')}</h2>
-			{#if items.length > 0}
-				<button
-					type="button"
-					class="rounded-md px-2 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-					disabled={markingAll}
-					onclick={handleMarkAllRead}
-				>
-					{t('notif.markAll')}
-				</button>
-			{/if}
-		</div>
-
-		{#if loadError}
-			<p class="px-4 py-6 text-center text-[13px] text-muted-foreground" role="status">
-				{t('notif.loadFailed')}
-			</p>
-		{:else if !hasLoadedOnce}
-			<div class="grid gap-3 px-4 py-4" role="status">
-				<span class="sr-only">{t('notif.loading')}</span>
-				{#each [0, 1] as row (row)}
-					<div class="grid gap-1.5" aria-hidden="true">
-						<span class="h-3 w-4/5 animate-pulse rounded bg-muted"></span>
-						<span class="h-2.5 w-1/2 animate-pulse rounded bg-muted"></span>
-					</div>
-				{/each}
-			</div>
-		{:else if items.length === 0}
-			<EmptyState size="sm" inset icon={CheckCheck} title={t('notif.empty')} />
-		{:else}
-			<ul class="max-h-[60dvh] overflow-y-auto p-1.5" role="list">
-				{#each items as notif (notif.id)}
-					<li>
-						<a
-							href="/resources/{notif.resourceId}"
-							class="flex flex-col gap-0.5 rounded-lg px-2.5 py-2 text-foreground no-underline transition-colors hover:bg-accent"
-							onclick={() => handleNotificationClick(notif.id, close)}
-						>
-							<span class="text-[13px] leading-snug">{notif.message}</span>
-							<span class="truncate text-[12px] text-muted-foreground">
-								{notif.resourceTitle || notif.resourceDomain} ·
-								<time datetime={notif.createdAt}>{formatTrRelativeOrDate(notif.createdAt)}</time>
-							</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
+	{/snippet}
+	{#snippet children({ close })}
+		{#if panelModule}
+			{#await panelModule then { default: NotificationPanel }}
+				<NotificationPanel
+					{items}
+					failed={loadError}
+					{open}
+					onMarkAll={() => void markSeen()}
+					onRetry={() => void load()}
+					onFollow={close}
+				/>
+			{:catch}
+				<p class="px-4 py-6 text-center text-[13px] text-muted-foreground" role="status">
+					{t('notif.loadFailed')}
+				</p>
+			{/await}
 		{/if}
-	</Popover.Content>
-</Popover.Root>
+	{/snippet}
+</PopoverPanel>
+
+<style>
+	/* It swings from where a bell hangs. */
+	.bell {
+		transform-origin: 50% 12%;
+	}
+
+	.notification-badge {
+		display: grid;
+		place-items: center;
+		min-inline-size: 18px;
+		block-size: 18px;
+		margin-inline-start: auto;
+		padding-inline: 5px;
+		font-size: 0.6875rem;
+		font-weight: 600;
+		line-height: 18px;
+		color: var(--primary-foreground);
+		background: var(--primary);
+		border-radius: 9px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		:global(:root:not([data-effects='reduced'])) .notification-badge {
+			transition:
+				scale 300ms var(--ease-settle),
+				opacity var(--dur-fast) linear;
+
+			@starting-style {
+				scale: 0.6;
+				opacity: 0;
+			}
+		}
+	}
+
+	/* On the top bar the count sits on the bell's shoulder, cut out of it by a ring. */
+	@media (max-width: 767px) {
+		.notification-badge {
+			position: absolute;
+			inset-block-start: 1px;
+			inset-inline-end: 0;
+			min-inline-size: 16px;
+			block-size: 16px;
+			padding-inline: 4px;
+			font-size: 0.625rem;
+			line-height: 16px;
+			box-shadow: 0 0 0 2px var(--background);
+		}
+	}
+
+	:global(.notification-panel) {
+		inline-size: 23rem;
+		padding: 0;
+		overflow: hidden;
+	}
+</style>

@@ -2,22 +2,18 @@
 	import { t } from '#lib/i18n/index.ts';
 	import MediaFrame from '#lib/components/media/MediaFrame.svelte';
 	import SiteIcon from '#lib/components/media/SiteIcon.svelte';
-	import { enhance, type SubmitFunction } from '$app/forms';
-	import { goto } from '$app/navigation';
-	import { toasts } from '#lib/client/toast.svelte.ts';
+	import { enhance } from '$app/forms';
+	import { LikeState } from '#lib/client/like.svelte.ts';
+	import CopyButton from '#lib/components/ui/CopyButton.svelte';
 	import { kunyeCase, resourceFacts } from '#lib/format/kunye.ts';
 	import { linkTitle } from '#lib/format/title.ts';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
-	import AnimatedNumber from '#lib/motion/AnimatedNumber.svelte';
-	import { SPRING, effectsReduced } from '#lib/motion/index.ts';
+	import NumberRoll from '#lib/motion/NumberRoll.svelte';
 	import type { FeedShareItem } from '#lib/types/feed.ts';
-	import Check from '@lucide/svelte/icons/check';
-	import Copy from '@lucide/svelte/icons/copy';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Heart from '@lucide/svelte/icons/heart';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import { Spring } from 'svelte/motion';
 
 	type HeroResource = Pick<
 		FeedShareItem['resource'],
@@ -68,79 +64,12 @@
 	const facts = $derived(resourceFacts(resource));
 	const title = $derived(linkTitle(resource));
 
-	// Optimistic, idempotent like (izgah-ui-v2 §8.6): send the desired state, apply the result.
-	let likeSubmitting = $state(false);
-	let likeOverride = $state<{ liked: boolean; count: number } | null>(null);
-	const viewerLiked = $derived(likeOverride?.liked ?? Boolean(resource.likedByViewer));
-	const likeCount = $derived(likeOverride?.count ?? resource.likeCount);
-	const heart = new Spring(1, SPRING.bouncy);
-
-	$effect(() => {
-		void resource.likeCount;
-		void resource.likedByViewer;
-		likeOverride = null;
-	});
-
-	const handleLikeEnhance: SubmitFunction = ({ cancel }) => {
-		if (likeSubmitting) {
-			cancel();
-			return;
-		}
-		const previous = { liked: viewerLiked, count: likeCount };
-		const desired = !previous.liked;
-		likeSubmitting = true;
-		likeOverride = { liked: desired, count: Math.max(0, previous.count + (desired ? 1 : -1)) };
-		if (desired && !effectsReduced()) {
-			heart.set(1.25, { instant: true });
-			void heart.set(1);
-		}
-		return async ({ result }) => {
-			likeSubmitting = false;
-			if (result.type === 'success') {
-				const payload = result.data as { liked?: unknown; likeCount?: unknown } | undefined;
-				if (typeof payload?.liked === 'boolean' && typeof payload.likeCount === 'number') {
-					likeOverride = { liked: payload.liked, count: payload.likeCount };
-					toasts.announce(payload.liked ? t('like.liked') : t('like.unliked'));
-				}
-				return;
-			}
-			likeOverride = previous;
-			if (result.type === 'redirect') {
-				await goto(result.location, { refreshAll: true });
-				return;
-			}
-			toasts.push(t('like.failed'), { tone: 'error' });
-		};
-	};
-
-	let copied = $state(false);
-	let copyTimer: number | null = null;
-
-	$effect(() => {
-		return () => {
-			if (copyTimer !== null) {
-				window.clearTimeout(copyTimer);
-			}
-		};
-	});
-
-	async function copyResourceUrl(): Promise<void> {
-		if (copyTimer !== null) {
-			window.clearTimeout(copyTimer);
-			copyTimer = null;
-		}
-		try {
-			await navigator.clipboard.writeText(resource.canonicalUrl);
-			copied = true;
-			toasts.push(t('link.copied'), { tone: 'success' });
-			copyTimer = window.setTimeout(() => {
-				copied = false;
-				copyTimer = null;
-			}, 1800);
-		} catch {
-			toasts.push(t('link.copyFailed'), { tone: 'error' });
-		}
-	}
+	const like = new LikeState(() => ({
+		liked: Boolean(resource.likedByViewer),
+		count: resource.likeCount
+	}));
+	const viewerLiked = $derived(like.current.liked);
+	const likeCount = $derived(like.current.count);
 </script>
 
 <!-- Resource hero (docs/designs/izgah-ui-v5.md §5.3): the facts line with the site icon, the title,
@@ -223,7 +152,7 @@
 		<form
 			method="POST"
 			action="{actionBase}?/toggleLike"
-			use:enhance={handleLikeEnhance}
+			use:enhance={like.submit}
 			class="contents"
 		>
 			<input type="hidden" name="resourceId" value={resource.id} />
@@ -235,28 +164,19 @@
 				class:is-liked={viewerLiked}
 				aria-pressed={viewerLiked}
 				aria-label={t('common.likeCount', { count: likeCount })}
-				disabled={likeSubmitting}
 			>
-				<span class="inline-flex" style="transform: scale({heart.current})">
+				<span class="inline-flex" data-heart>
 					<Heart class={viewerLiked ? 'fill-current' : ''} aria-hidden="true" />
 				</span>
-				<AnimatedNumber value={likeCount} />
+				<NumberRoll value={likeCount} decorative />
 			</button>
 		</form>
 
-		<button
-			type="button"
+		<CopyButton
 			class="hero-copy-btn {buttonVariants({ variant: 'ghost' })}"
-			aria-label={t('link.copyLabel', { title: resource.title || resource.domain })}
-			onclick={copyResourceUrl}
-		>
-			{#if copied}
-				<Check aria-hidden="true" />
-			{:else}
-				<Copy aria-hidden="true" />
-			{/if}
-			<span>{copied ? t('resource.copied') : t('resource.copy')}</span>
-		</button>
+			text={resource.canonicalUrl}
+			label={t('link.copyLabel', { title: resource.title || resource.domain })}
+		/>
 
 		<a
 			href="#comments"

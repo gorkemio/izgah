@@ -1,12 +1,28 @@
+<!--
+  A button and the panel it opens, on the native Popover API: the panel lives in the top layer, closes
+  on a click outside or Escape and returns focus to the button. It opens from the button's corner
+  (izgah-ui-v6.md §6).
+-->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	interface Props {
 		id?: string;
 		triggerLabel: string;
+		/** The label is not printed on the button, so it becomes its accessible name. */
 		iconOnly?: boolean;
 		triggerClass?: string;
+		triggerProps?: Pick<HTMLButtonAttributes, 'onpointerenter' | 'onfocus'>;
 		panelClass?: string;
+		/** Names the panel as a dialog; menus of a few actions need no name. */
+		panelLabel?: string;
+		/**
+		 * `menu` hangs below the button from its end edge, `above` stands on its start edge, `beside`
+		 * opens to its right and falls back to `menu` below 768 px.
+		 */
+		placement?: 'menu' | 'above' | 'beside';
+		open?: boolean;
 		trigger?: Snippet;
 		children: Snippet<[{ close: () => void }]>;
 	}
@@ -16,7 +32,11 @@
 		triggerLabel,
 		iconOnly = false,
 		triggerClass = '',
+		triggerProps = {},
 		panelClass = '',
+		panelLabel,
+		placement = 'menu',
+		open = $bindable(false),
 		trigger,
 		children
 	}: Props = $props();
@@ -54,37 +74,46 @@
 			return;
 		}
 
-		const viewportPadding = 8;
-		const offset = 6;
-		const triggerRect = triggerEl.getBoundingClientRect();
-		const panelRect = panelEl.getBoundingClientRect();
+		const padding = 8;
+		const gap = 6;
+		const anchor = triggerEl.getBoundingClientRect();
+		// The panel may still be scaled down by its opening, so its layout size counts.
+		const { offsetWidth: width, offsetHeight: height } = panelEl;
+		const beside = placement === 'beside' && window.innerWidth >= 768;
 
-		const maxLeft = Math.max(
-			viewportPadding,
-			window.innerWidth - panelRect.width - viewportPadding
-		);
-		let left = triggerRect.right - panelRect.width;
-		if (left < viewportPadding) {
-			left = triggerRect.left;
-		}
-		left = Math.min(Math.max(viewportPadding, left), maxLeft);
-
-		let top = triggerRect.bottom + offset;
-		if (top + panelRect.height > window.innerHeight - viewportPadding) {
-			const flippedTop = triggerRect.top - panelRect.height - offset;
-			if (flippedTop >= viewportPadding) {
-				top = flippedTop;
-			} else {
-				const maxTop = Math.max(
-					viewportPadding,
-					window.innerHeight - panelRect.height - viewportPadding
-				);
-				top = Math.min(Math.max(viewportPadding, top), maxTop);
+		let left = anchor.right - width;
+		let top = anchor.bottom + gap;
+		if (beside) {
+			left = anchor.right + gap;
+			top = anchor.top;
+		} else if (placement === 'above') {
+			left = anchor.left;
+			top = anchor.top - height - gap;
+		} else {
+			if (left < padding) {
+				left = anchor.left;
+			}
+			if (top + height > window.innerHeight - padding && anchor.top - height - gap >= padding) {
+				top = anchor.top - height - gap;
 			}
 		}
+		left = Math.max(padding, Math.min(left, window.innerWidth - width - padding));
+		top = Math.max(padding, Math.min(top, window.innerHeight - height - padding));
 
 		panelEl.style.left = `${Math.round(left)}px`;
 		panelEl.style.top = `${Math.round(top)}px`;
+	}
+
+	/** The corner next to the button, so the panel grows out of it wherever it was placed. */
+	function setOrigin(): void {
+		if (!triggerEl || !panelEl) {
+			return;
+		}
+		const anchor = triggerEl.getBoundingClientRect();
+		const panel = panelEl.getBoundingClientRect();
+		const x = anchor.left + anchor.width / 2 < panel.left + panel.width / 2 ? 'left' : 'right';
+		const y = anchor.top + anchor.height / 2 < panel.top + panel.height / 2 ? 'top' : 'bottom';
+		panelEl.style.transformOrigin = `${y} ${x}`;
 	}
 
 	function clearOpenListeners(): void {
@@ -139,14 +168,24 @@
 		if (toggleEvent.newState === 'open') {
 			armOpenListeners();
 			positionFallbackPanel();
+			setOrigin();
+			open = true;
 		} else {
 			clearOpenListeners();
+			open = false;
 			if (panelEl) {
 				panelEl.style.left = '';
 				panelEl.style.top = '';
 			}
 		}
 	}
+
+	// A page that closes its panel through `open`, for example after a navigation.
+	$effect(() => {
+		if (!open) {
+			closePopover();
+		}
+	});
 
 	$effect(() => {
 		return () => {
@@ -161,7 +200,9 @@
 	popovertarget={panelId}
 	class="popover-trigger {triggerClass}"
 	aria-label={iconOnly ? triggerLabel : undefined}
+	data-open={open ? '' : undefined}
 	style="--popover-anchor: {anchorName};"
+	{...triggerProps}
 >
 	{#if trigger}
 		{@render trigger()}
@@ -174,6 +215,9 @@
 	bind:this={panelEl}
 	id={panelId}
 	popover="auto"
+	role={panelLabel ? 'dialog' : undefined}
+	aria-label={panelLabel}
+	data-placement={placement}
 	class="popover-panel {panelClass}"
 	style="--popover-anchor: {anchorName};"
 	onbeforetoggle={handleBeforeToggle}
@@ -183,34 +227,36 @@
 </div>
 
 <style>
-	/* Zero-specificity defaults so a caller's triggerClass always wins. */
-	:where(.popover-trigger) {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		min-inline-size: 36px;
-		min-block-size: 36px;
-		padding: 0 var(--space-2);
-		font: var(--type-ui);
-		color: var(--foreground);
-		background: transparent;
-		border: 1px solid var(--input);
-		border-radius: 6px;
-		cursor: pointer;
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease);
-	}
-
-	:where(.popover-trigger):hover {
-		background: var(--muted);
-	}
-
-	@media (pointer: coarse) {
+	/* Defaults a caller's class always wins over: no specificity, and in the layer below utilities. */
+	@layer components {
 		:where(.popover-trigger) {
-			min-inline-size: 44px;
-			min-block-size: 44px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: var(--space-2);
+			min-inline-size: 36px;
+			min-block-size: 36px;
+			padding: 0 var(--space-2);
+			font: var(--type-ui);
+			color: var(--foreground);
+			background: transparent;
+			border: 1px solid var(--input);
+			border-radius: 6px;
+			cursor: pointer;
+			transition:
+				background-color var(--dur-fast) var(--ease),
+				border-color var(--dur-fast) var(--ease);
+		}
+
+		:where(.popover-trigger:hover) {
+			background: var(--muted);
+		}
+
+		@media (pointer: coarse) {
+			:where(.popover-trigger) {
+				min-inline-size: 44px;
+				min-block-size: 44px;
+			}
 		}
 	}
 

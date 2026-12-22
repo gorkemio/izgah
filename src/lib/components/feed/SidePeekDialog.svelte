@@ -3,11 +3,11 @@
 	import { preloadData } from '$app/navigation';
 	import { MediaQuery } from 'svelte/reactivity';
 	import MediaFrame from '#lib/components/media/MediaFrame.svelte';
-	import { toasts } from '#lib/client/toast.svelte.ts';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
-	import Copy from '@lucide/svelte/icons/copy';
+	import { SkeletonGate } from '#lib/client/skeleton-gate.svelte.ts';
+	import CopyButton from '#lib/components/ui/CopyButton.svelte';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Heart from '@lucide/svelte/icons/heart';
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
@@ -94,6 +94,7 @@
 	let imgFailed = $state(false);
 
 	let status = $state<'idle' | 'loading' | 'ready' | 'error'>('idle');
+	const gate = new SkeletonGate(() => status === 'loading');
 	let detail = $state<PeekResourceData | null>(null);
 	let errorMessage = $state<string | null>(null);
 	let requestSeq = 0;
@@ -232,19 +233,6 @@
 		docked = false;
 		onClose();
 	}
-
-	async function copyUrl(): Promise<void> {
-		const url = item?.rawUrl ?? resource?.canonicalUrl;
-		if (!url) {
-			return;
-		}
-		try {
-			await navigator.clipboard.writeText(url);
-			toasts.push(t('link.copied'), { tone: 'success' });
-		} catch {
-			toasts.push(t('link.copyFailed'), { tone: 'error' });
-		}
-	}
 </script>
 
 <dialog
@@ -345,15 +333,11 @@
 						<ExternalLink aria-hidden="true" />
 						{t('resource.visit')}
 					</a>
-					<button
-						type="button"
+					<CopyButton
 						class={buttonVariants({ variant: 'outline', size: 'sm' })}
-						aria-label={t('link.copyLabel', { title: displayTitle })}
-						onclick={copyUrl}
-					>
-						<Copy aria-hidden="true" />
-						{t('share.copyShort')}
-					</button>
+						text={item.rawUrl}
+						label={t('link.copyLabel', { title: displayTitle })}
+					/>
 					<div
 						class="ms-auto inline-flex items-center gap-3 text-[12.5px] text-muted-foreground tabular-nums"
 					>
@@ -379,7 +363,7 @@
 				</div>
 			</section>
 
-			{#if status === 'loading'}
+			{#if gate.visible}
 				<div
 					class="grid gap-3 border-t border-hairline pt-5"
 					aria-busy="true"

@@ -11,6 +11,7 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { formatDate, formatDateTime, formatShortDate, formatTime } from '#lib/format/date.ts';
 	import { freshShare } from '#lib/client/fresh-share.svelte.ts';
+	import { copyText } from '#lib/client/copy.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import Highlight from '#lib/components/ui/Highlight.svelte';
 	import PopoverPanel from '#lib/components/platform/PopoverPanel.svelte';
@@ -22,7 +23,7 @@
 	import { linkTitle } from '#lib/format/title.ts';
 	import { tilt } from '#lib/motion/pointer.ts';
 	import LikeButton from './LikeButton.svelte';
-	import Copy from '@lucide/svelte/icons/copy';
+	import CopyButton from '#lib/components/ui/CopyButton.svelte';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
@@ -129,10 +130,10 @@
 	);
 
 	async function copyLink(): Promise<void> {
-		try {
-			await navigator.clipboard.writeText(item.rawUrl);
+		// The menu is gone by the time the copy is done, so a toast says it.
+		if (await copyText(item.rawUrl)) {
 			toasts.push(t('link.copied'), { tone: 'success' });
-		} catch {
+		} else {
 			toasts.push(t('link.copyFailed'), { tone: 'error' });
 		}
 	}
@@ -373,15 +374,13 @@
 						<ExternalLink class="size-4" aria-hidden="true" />
 						<span class="action-label">{t('share.open')}</span>
 					</a>
-					<button
-						type="button"
+					<CopyButton
 						class="card-action"
-						aria-label={t('share.copyLabel', { title: cardLabel })}
-						onclick={() => void copyLink()}
-					>
-						<Copy class="size-4" aria-hidden="true" />
-						<span class="action-label">{t('share.copyShort')}</span>
-					</button>
+						iconClass="size-4"
+						wordClass="action-label"
+						text={item.rawUrl}
+						label={t('share.copyLabel', { title: cardLabel })}
+					/>
 					<div
 						class="card-menu-wrap"
 						role="none"
@@ -906,7 +905,7 @@
 	}
 
 	@container share-card (width < 480px) {
-		.action-label {
+		.card-actions :global(.action-label) {
 			position: absolute;
 			inline-size: 1px;
 			block-size: 1px;

@@ -3,7 +3,7 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { untrack, type Snippet } from 'svelte';
 	import { goto, onNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import ShareComposerDialog, {
 		type ShareComposerInitialState
 	} from '#lib/components/feed/ShareComposerDialog.svelte';
@@ -508,10 +508,15 @@
 	});
 </script>
 
+{#if navigating.to}
+	<div class="nav-trail trail" aria-hidden="true"></div>
+{/if}
+
 <div class="app-shell">
 	<SiteHeader
 		user={data.user}
 		sections={data.sections}
+		sectionCounts={data.sectionCounts}
 		theme={data.theme}
 		{activeSection}
 		{headerQuery}
@@ -553,7 +558,9 @@
 		{#await paletteModule then { default: CommandPalette }}
 			<CommandPalette
 				bind:open={cmdkOpen}
+				userId={data.user.id}
 				sections={data.sections}
+				sectionCounts={data.sectionCounts}
 				isAdmin={data.user.role === 'admin'}
 				onCompose={openComposer}
 				onOpenHelp={openHelp}
@@ -582,6 +589,27 @@
 {/if}
 
 <style>
+	/* The trail (izgah-ui-v6.md §7): only a page that takes longer than 150 ms draws it. It slows
+	   down as it goes and never claims to have arrived. */
+	.nav-trail {
+		position: fixed;
+		inset: 0 0 auto;
+		z-index: 80;
+		block-size: 2px;
+		transform-origin: 0 50%;
+		animation: nav-trail 12s cubic-bezier(0.1, 0.8, 0.2, 1) 150ms both;
+	}
+
+	@keyframes nav-trail {
+		from {
+			scale: 0 1;
+		}
+
+		to {
+			scale: 0.92 1;
+		}
+	}
+
 	.drop-zone {
 		position: fixed;
 		inset: var(--space-4);

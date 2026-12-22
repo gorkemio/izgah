@@ -26,7 +26,7 @@
 	import { Spring } from 'svelte/motion';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Switch } from '#lib/components/ui/switch/index.ts';
-	import AnimatedNumber from '#lib/motion/AnimatedNumber.svelte';
+	import NumberRoll from '#lib/motion/NumberRoll.svelte';
 	import { SPRING, effectsReduced } from '#lib/motion/index.ts';
 
 	type ThemeName = 'lantern' | 'indigo' | 'jade';
@@ -432,7 +432,7 @@
 										<span class="inline-flex" style="transform: scale({heartSpring(key).current})">
 											<Heart class="size-[15px] {like.liked ? 'fill-current' : ''}" />
 										</span>
-										<AnimatedNumber value={like.count} />
+										<NumberRoll value={like.count} />
 									</button>
 									<button
 										class="flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-accent hover:text-foreground"

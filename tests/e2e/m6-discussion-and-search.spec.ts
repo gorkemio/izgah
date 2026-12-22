@@ -425,7 +425,11 @@ test.describe('Milestone M6 — Discussion, Bilingual Search & Notifications', (
 		await expect(popover).toContainText('Bob Demir paylaştığın bağlantıyı beğendi');
 		await expect(popover).toContainText('Bob Demir takip ettiğin kaynağa yorum yaptı');
 
-		// Clicking comment notification marks it read and navigates to /resources/[id]
+		// Opening the panel is reading (izgah-ui-v6.md §17.2): the count leaves at once, the dots stay.
+		await expect(badge).toHaveCount(0);
+		await expect(popover.locator('.dot:not(.is-read)')).toHaveCount(3);
+
+		// Following a notification closes the panel, and everything it showed is read.
 		await popover
 			.getByRole('link', { name: /Bob Demir takip ettiğin kaynağa yorum yaptı/ })
 			.click();
@@ -434,13 +438,22 @@ test.describe('Milestone M6 — Discussion, Bilingual Search & Notifications', (
 		// intercepts pointer events and Playwright's click retries scroll the page, which closes
 		// the freshly opened popover. The layout focuses the title once the transition is done.
 		await expect(page.locator('#main-content h1')).toBeFocused();
-		await expect(page.locator('.notification-badge')).toHaveText('2');
+		await expect(badge).toHaveCount(0);
+		await expect
+			.poll(async () => {
+				const rows = await localDb
+					.select({ readAt: schema.notifications.readAt })
+					.from(schema.notifications)
+					.where(eq(schema.notifications.recipientUserId, user1.id));
+				return rows.filter((row) => row.readAt === null).length;
+			})
+			.toBe(0);
 
-		// Mark all remaining notifications read
+		// They stay in the list, without dots; "Unread" is empty.
 		await page.getByRole('button', { name: /Bildirimler/ }).click();
-		await expect(popover).toBeVisible();
-		await popover.getByRole('button', { name: 'Tümünü okundu işaretle' }).click();
-		await expect(page.locator('.notification-badge')).toHaveCount(0);
+		await expect(popover.getByRole('link')).toHaveCount(3);
+		await expect(popover.getByRole('button', { name: 'Tümünü okundu işaretle' })).toHaveCount(0);
+		await popover.getByRole('radio', { name: 'Okunmamış' }).check();
 		await expect(popover).toContainText('Okunmamış bildiriminiz yok.');
 	});
 
@@ -671,7 +684,10 @@ test.describe('Milestone M6 — Discussion, Bilingual Search & Notifications', (
 
 		await page.clock.install({ time: Date.now() });
 		await page.setViewportSize({ width: 1280, height: 800 });
+		// The next poll is timed from the answer, so the clock only moves on once it is there.
+		const firstAnswer = page.waitForResponse('**/api/internal/notifications');
 		await gotoHydrated(page, '/');
+		await (await firstAnswer).finished();
 
 		// 1 initial request on visible load
 		await expect.poll(() => notifPollCount).toBe(1);

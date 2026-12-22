@@ -963,16 +963,42 @@
 		border-radius: 8px;
 	}
 
-	/* Popover panels + feature-gated CSS Anchor Positioning (WebKit fix preserved) */
+	/* Popover panels + feature-gated CSS Anchor Positioning (WebKit fix preserved). A panel grows out
+	   of its button in 180 ms and is gone in 100 ms (izgah-ui-v6.md §6, §17.2). */
 	.popover-panel[popover] {
 		padding: var(--space-1);
 		border: 1px solid var(--border);
-		border-radius: 8px;
-		background: var(--card);
-		color: var(--foreground);
+		border-radius: 12px;
+		background: var(--popover);
+		color: var(--popover-foreground);
 		box-shadow: var(--edge), var(--elevation-lg);
 		min-inline-size: 10.5rem;
 		max-inline-size: calc(100dvw - 1rem);
+		opacity: 0;
+		scale: 0.98;
+		transform-origin: top right;
+		transition:
+			opacity 100ms var(--ease),
+			scale 100ms var(--ease),
+			overlay 100ms allow-discrete,
+			display 100ms allow-discrete;
+	}
+
+	.popover-panel:popover-open {
+		opacity: 1;
+		scale: 1;
+		transition-duration: var(--dur-pop);
+	}
+
+	@starting-style {
+		.popover-panel:popover-open {
+			opacity: 0;
+			scale: 0.96;
+		}
+	}
+
+	.popover-panel[data-placement='above'] {
+		transform-origin: bottom left;
 	}
 
 	@supports (position-area: block-end) {
@@ -985,6 +1011,21 @@
 				flip-block,
 				flip-inline,
 				flip-block flip-inline;
+		}
+
+		.popover-panel[data-placement='above'] {
+			margin-block: 6px;
+			position-area: block-start span-inline-end;
+		}
+
+		@media (min-width: 768px) {
+			.popover-panel[data-placement='beside'] {
+				margin: 12px 6px;
+				max-block-size: calc(100dvh - 24px);
+				/* Level with its button, and pushed back inside the window where it would leave it. */
+				position-area: inline-end span-all;
+				align-self: anchor-center;
+			}
 		}
 	}
 
