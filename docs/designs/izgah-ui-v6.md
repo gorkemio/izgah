@@ -1,7 +1,7 @@
 # Izgah UI v6 — "Çini"
 
 *   **Author:** Gorkem Inanc Ozdemir
-*   **Status:** Proposed (2026-12-21, milestone M0). The direction and the four decisions below were approved by the maintainer on 2026-12-21; the choices left to the visual lab (§15) are still open. Amends [izgah-ui-v5.md](./izgah-ui-v5.md) (§13); everything v5 says that this document does not change still applies.
+*   **Status:** Approved. The direction and the four decisions below were approved by the maintainer on 2026-12-21, and the living board (§18), which makes the home page fuller and the motion bolder, on 2026-12-22. Where §18 and an earlier section differ, §18 wins. Amends [izgah-ui-v5.md](./izgah-ui-v5.md) (§13); everything v5 says that this document does not change still applies.
 *   **Date:** 2026-12-21
 
 --------------------------------------------------------------------------------
@@ -42,16 +42,16 @@ The research behind this document (link libraries, 2025–26 craft sources, plat
 2.  **Images at the size they deserve.** A good image becomes a wide cover, a small or square one stays at the side, a link without an image gets a designed cover tile. A poor image is never enlarged.
 3.  **One light source.** Layered shadows tinted to the surface, a lit top edge in dark mode, hairlines. Glass only on the navigation layer.
 4.  **Motion by frequency.** Frequent actions (⌘K, j/k, filters) are instant; occasional ones (like, menu) are short; rare ones (a pick, your own new share) may delight. Motion starts at its trigger, can be interrupted, and exits faster than it enters.
-5.  **Use the canvas.** Three panes on wide screens, with the reading pane open by default.
+5.  **Use the canvas.** Three columns on wide screens: the rail, the board with its feed, and a side column that gives way to the reading pane (§18.2).
 6.  **Craft in every detail.** Concentric radii, trimmed text boxes, tabular numbers, P3 jade; empty, loading and error states are designed too.
 7.  **One system.** One button, one segmented control, one empty state, one media frame, one site icon.
-8.  **The bans hold.** No decorative gradients, glow, shimmer, lifting cards, uppercase micro-labels, emoji as icons or illustrations.
+8.  **The bans hold.** No decorative gradients, glow, shimmer, particles, uppercase micro-labels, emoji as icons or illustrations. Cards do not lift on hover; only a cover may tilt under the pointer (§18.4).
 
 ## 1. Content colour
 
 *   **Extraction (server, at ingest).** For every stored image and site icon: a placeholder colour (the mean, from `sharp().stats()`) and an accent (Material Color Utilities `QuantizerCelebi` + `Score` over 64 px pixels, transparent pixels skipped, with a sentinel instead of the library's Google-blue fallback).
 *   **Clamping.** The accent is stored as OKLCH hue (0–359) and chroma. Chroma below 0.03 counts as neutral (no accent); chroma is capped at 0.14 and at the sRGB limit for that hue at lightness 0.50 and 0.80.
-*   **Where it goes.** Only inside the link: the link card's surface takes a light tint (4–8 %, chosen in the lab, §15) and a tinted border; covers sit on the placeholder colour; cover tiles use the tone as their ground. Text stays on token colours. Interactive controls keep jade.
+*   **Where it goes.** Only inside the link: the link card's surface takes a light tint (8 %, §15) and a tinted border; covers sit on the placeholder colour; cover tiles use the tone as their ground. Text stays on token colours. Interactive controls keep jade.
 *   **Delivery.** Per-item values reach the DOM as inline custom properties (`--h`, `--c`, `--ph`), which the CSP already allows; the theme sets the lightness. Example: `--link-accent: oklch(var(--accent-l) var(--c) var(--h))`, mixed into the surface with `color-mix()`.
 *   **Accessibility.** Colour is never the only signal of type. Under high contrast, forced colours and the Reduced effect level, tints fall back to neutral surfaces. A unit test sweeps all 360 hues at the maximum tint in both themes: text and secondary text ≥ 4.5:1, accent marks ≥ 3:1.
 
@@ -85,6 +85,8 @@ Width variants (320, 640, 960 below the master) as `<key>.w{n}.webp`, served wit
 ## 3. Cards
 
 ### 3.1 Feed entry
+
+*§18.3 replaces the order and the forms below; the rest of this section still applies.*
 
 ```
 [avatar] Priya Nair · 18:41 · [◆] AI tools                         [⋯]
@@ -122,7 +124,7 @@ Sticky; glass once it is stuck, with a hairline that appears on scroll (progress
 
 *   **Shadows:** two or three layers tinted toward the surface hue (ambient plus direct), lower opacity as elevation grows. High contrast keeps no shadows.
 *   **Lit edge:** a new `edge` role (an inset 1 px top highlight) on cards, popovers and the ink button in dark mode; none in high contrast.
-*   **Neutrals:** the current cool neutrals or a slightly warmer set (lab choice, §15).
+*   **Neutrals:** the current cool neutrals (§15).
 *   **Accent depth:** jade in Display P3 where the screen supports it (`@media (color-gamut: p3)`); the hex values stay as the tested base.
 *   **Radii:** v5's 6/8/12/16 scale, applied concentrically (inner radius = outer radius − padding).
 *   **Glass:** the mobile top bar and tab bar, sticky page headers and the command palette. The rail becomes solid and one step dimmer, because nothing scrolls behind it (§13).
@@ -158,7 +160,7 @@ Tokens: `--ease-out: cubic-bezier(.23, 1, .32, 1)`, `--ease-move: cubic-bezier(.
 
 ## 7. Shell and layout
 
-*   **≥ 1280 px:** rail · feed · reading pane, open on the first entry. Closing it is remembered in a cookie; the pane's space is reserved on the server with the cookie and a media query, and its content loads lazily after hydration, so nothing shifts.
+*   **≥ 1280 px:** rail · board and feed · side column. The reading pane is not open by default (2026-12-22): it takes the side column's place when an entry is opened and gives it back when it closes (§18.2).
 *   **Rail:** solid, one step dimmer than the page; sections with their `SectionMark`.
 *   **Mobile:** glass top bar with a hairline on scroll; the tab bar becomes a floating glass capsule inside the safe area, with a sliding indicator, hiding on scroll down and returning on scroll up.
 *   **Navigation trail:** a 2 px jade line along the top while a navigation takes longer than 150 ms.
@@ -209,15 +211,18 @@ v5 §14 still holds. In particular: `article.share-card#share-{id}`, `.link-atta
 | §4 Toasts | The custom toaster stays (svelte-sonner was rejected in v5 §1.2); §7 describes its finish |
 | §5.1 Feed entry | Replaced by §3.1 |
 | §5.8 Sections | Gallery tiles and the section mark (§8) |
-| §17 Open questions | Section identity decided (Decisions); the team's screen feedback is gathered in the lab (§15) |
+| §17 Open questions | Section identity decided (Decisions); the team's screen feedback is gathered on the new home page (§18) |
 | §9 Using 21st.dev | Replaced by §17: licences are read from the upstream repository, adapted code is credited, and the candidates were revised |
+| §1.4, §1.5 Motion library | The React-free parts of the `motion` package are allowed for pointer and spring motion (§18.5); `motion/react` and every React runtime stay out |
+| §3.0 "Cards that jump on hover" | Still banned for cards; a cover may tilt under a fine pointer (§18.4) |
+| §7 Only `transform` and `opacity` animate | One exception: the theme switch reveals the new theme with `clip-path` (§18.4) |
 
 ## 14. Milestones
 
 | # | Content | Done when |
 | :--- | :--- | :--- |
 | M0 | This document, the research notes, drift fixes in the other documents | The maintainer approves |
-| M1 | Richer demo seed (site icons, avatars, picks, every media kind); the visual lab at `/dev/visual-lab` with side-by-side candidates built from real components | Lab choices recorded in §15 |
+| M1 | Richer demo seed (site icons, avatars, picks, every media kind); the visual lab was replaced by a review of the real home page (2026-12-22, §15) | Choices recorded in §15 |
 | M2 | Defects, budget room, one component set (button, segmented, navigation tabs, empty state, media frame, site icon, dialog finish, toaster, shared table and validation code), tokens, material and type | Checks pass, budgets hold |
 | M2b | The interactions in §17.2 that need no lab choice: copy, like, counters, load more, the new-links pill, skeleton timing, keyboard help, ⌘K behaviour, menu motion and the card context menu, the toast stack, the mobile tab bar, tooltip delays | Checks pass, budgets hold |
 | M3 | The media pipeline (§9) | Integration tests pass; no visible change |
@@ -228,7 +233,20 @@ v5 §14 still holds. In particular: `article.share-card#share-{id}`, `.link-atta
 | M8 | Browser extensions (within their 30 KB budget) and izgah.com, with new screenshots | Extension checks pass |
 | M9 | Size report, screenshot gallery, `ARCHITECTURE.md`, `THIRD_PARTY_NOTICES.md` | Everything in Verification passes |
 
-Defect fixes may ship as their own small change; M3 ships on its own because it changes no visuals; the visual milestones collect on one branch and merge together, as in v5. Order since 2026-12-21: M2, M2b, M1, the rest of M3, then M4 to M9, so visible gains do not wait for the lab.
+Defect fixes may ship as their own small change; M3 ships on its own because it changes no visuals; the visual milestones collect on one branch and merge together, as in v5.
+
+Since 2026-12-22 the remaining work follows the waves below. Each milestone keeps its content; the waves set the order, and the home page replaces the visual lab as the place where choices are judged.
+
+| Wave | Content | Milestones |
+| :--- | :--- | :--- |
+| 0 Ground | §18, the merged media pipeline, the `motion` package, richer demo data | M1 (seed), M3 |
+| 1 Home page | Board, side column, card forms, çini tiles, section marks, the share flight, page transitions; then a stop for the maintainer's review in light and dark, desktop and mobile | M4, parts of M5 |
+| 2 Shell | Rail highlight, mobile tab bar, ⌘K preview, notifications, toast stack, theme reveal, the interactions of M2b | M2b, M5 |
+| 3 Content | Resource page, reading pane, picks, sections (with the admin's tone and icon pickers), search | M6 |
+| 4 The rest | Settings, admin, sign-in, errors | M7 |
+| 5 Outside | izgah.com, README images, `ARCHITECTURE.md`, `THIRD_PARTY_NOTICES.md`, the size report | M8 (izgah.com), M9 |
+
+The browser extensions (the other half of M8) are not part of these waves.
 
 ## 15. Decision log
 
@@ -238,7 +256,8 @@ Defect fixes may ship as their own small change; M3 ships on its own because it 
 *   **2026-12-21 (M2, budgets):** the first `pnpm size` measurement was 181.2 kB, 4.0 kB over budget; the v5 M11 figure of 170.6 KB predates curator picks and used a method that was not recorded, so headroom is measured with `pnpm size` from now on. Loading only the active catalogue brought the feed route to 168.5 kB, and loading the reading pane and keyboard help on demand to 162.0 kB (15.2 kB room); CSS is 52.3 kB. The card edit dialogs move out with the M4 card rewrite rather than now, and the unused Künye palettes leave the app CSS when the CSS budget needs the room.
 *   **2026-12-21 (M2, material and motion):** shadows are three layers (ring, direct, ambient), tinted to zinc in light mode, and no layer gets more opaque as elevation grows; their strength stays open for the lab. Every `shadow-*` utility, popover and dialog carries the `--edge` role, which only dark mode draws. Display P3 raises jade's chroma at the same lightness and hue (`oklch(0.5163 0.128 167.5)` light, `oklch(0.7769 0.16 167.4)` dark), never under high contrast or in the contrast palettes; the first-paint e2e test accepts the P3 value where the browser reports a P3 screen. `--ease` now points to `--ease-out`. The press is `scale(.97)` (the `press` utility and `.btn`) and exists only outside reduced effects, replacing v5's 1 px nudge. The primary button is ink everywhere, as v5 §3.0 already said (the code had drifted to jade); jade moves to an `accent` variant and `.btn-accent`. The type scale exists as `text-meta` … `text-display`; arbitrary sizes and the old `--type-*` shorthands move to it screen by screen in M4 to M7, with visual checks, not in one sweep. `pnpm tokens` now formats its output with Prettier, because layered shadows wrap.
 *   **2026-12-21 (M2, components):** `MediaFrame` owns every stored image (link card, picks, reading pane, resource page). It keeps the stored ratio, shows the placeholder colour (and a micro placeholder at 1.08 scale) until the image is decoded, draws its edge as a −1 px outline so forced colours keep it, fades in over 240 ms only when the image was not decoded at hydration, and reports a failure so the caller falls back. It is adapted from interior's blur-up image, whose blur-and-saturate "develop" became an opacity fade (v5 §7); the placeholder props wait for M3's `resource.media`. `SiteIcon` replaces three copies, and its letter tile takes the icon's tone once M3 stores one. `EmptyState`, composed from the shadcn-svelte Empty parts, is a glyph tile, one sentence, an optional quieter line and at most one action; `sm` sits in panels, popovers and threads and `inset` drops the dashed frame. It replaces eleven variants. Dialogs that are not confirmations get `DialogHeader`: the title and an X button that keeps the dialog's own accessible name ("Kapat", "Düzenlemeyi kapat"). Confirmation dialogs keep their title and Cancel button, and dialog motion stays with M5. Toasts get an icon per tone (none for neutral) that carries the colour while the text stays at full contrast; they sit bottom right from 768 px, with a 12 px radius and the material shadow, and the stack and motion stay with M2b. One `.data-table` style in the component layer serves the six admin tables, which tune it with `--table-cell-align`, `--table-cell-pad`, `--table-label-width` and `--table-stack-align`. `watchFieldValidity` replaces five copies of the inline validation code. Feed JavaScript grew from 162.8 to 169.7 kB (7.5 kB room): the shared components land in eleven small start-up chunks, and merging small start-up chunks with Rolldown's `codeSplitting` groups is the lever if M2b needs room. CSS fell from 53.7 to 51.2 kB.
-*   **Open for the M1 lab:** card variants (current, v6-A, v6-B); cover tile motif (monogram, large icon, pattern); tint strength (0, 4, 8 %); neutral temperature (current cool, warmer); the reading-pane breakpoint; shadow and edge strength; the glass header; the interactions marked "lab choice" in §17.2 (gliding tooltip, hover highlight, avatar fan, picks cover preview); the theme switch as a cross-fade or a circular reveal (the reveal animates `clip-path`, which v5 §7 does not allow, so choosing it needs an exception recorded here).
+*   **2026-12-22 (the living board):** the maintainer found the result still too plain and asked for a fuller site with bolder motion. Decided: no React (Svelte plus the React-free parts of `motion`); the app first, then izgah.com; the home page becomes a living board above the feed; colour from content with bold motion. §18 records it.
+*   **2026-12-22 (lab choices closed):** there is no separate lab; the home page itself is reviewed. Pinned: tint strength 8 %; the cover tile motif is a pattern (§18.3); the current cool neutrals; card form §18.3; the side column gives way to the reading pane (§18.2); hover highlight, avatar fan and picks cover preview are adopted; the theme switch is a circular reveal (`clip-path`, an exception to v5 §7). Shadow and edge strength and the glass header stay as built unless the review changes them.
 
 ## 16. Research summary
 
@@ -282,33 +301,133 @@ Numbers are 21st.dev component ids. Licences were checked on 2026-12-21 and are 
 | Mobile tab bar | 52886 tab bar, xevrion/ui-lab; 23532 hide on scroll, ddoemonn/interior | MIT | A sliding pill, outline-to-filled icons, a .96 press; hides after 14 px down and returns after 10 px up, always visible in the top 24 px, ignores iOS overscroll, holds while a menu is open | M2b |
 | Tooltip and hover-card delays | 35045 hover card, kuratlielia/uiarc | MIT | The first waits 500 ms; within 300 ms of another closing, the next opens in 80 ms with a fade only | M2b |
 | Card states, künye line | 46391 link preview and 46371 card carousel, chatcn | Reference | A skeleton in the final layout; the image fades in only when not cached; a failed preview becomes a plain link; a "·" never starts or ends a wrapped line | M4 |
-| Avatar stack in the day header | 52920 avatar group, GooseUI | MIT | CSS only; "+N" labelled with the hidden names; initials when an image fails | M4 (the fan-out is a lab choice) |
+| Avatar stack in the day header | 52920 avatar group, GooseUI | MIT | CSS only; "+N" labelled with the hidden names; initials when an image fails | M4 (with the fan-out) |
 | Reading pane | 46472 artifact panel, chatcn | Reference | Resizable and remembered in a cookie, so the server renders the width; a 16 px slide in 280 ms, out in 200 ms; a bottom sheet below 768 px. The handle is ours (`role="separator"`, arrow keys) | M4 |
-| One gliding tooltip on the action bar | 50360 tooltip group, xevrion/ui-lab | MIT | The bubble glides between buttons, the label arrives from the direction of travel, quiet after a press or Escape | M4, lab choice |
-| Hover highlight in the rail and menus | 39507 fluid hover highlight, SmoothUI | MIT | The highlight glides within a list, fades in fresh on return and out in 80 ms | M5, lab choice |
+| One gliding tooltip on the action bar | 50360 tooltip group, xevrion/ui-lab | MIT | The bubble glides between buttons, the label arrives from the direction of travel, quiet after a press or Escape | M4 |
+| Hover highlight in the rail and menus | 39507 fluid hover highlight, SmoothUI | MIT | The highlight glides within a list, fades in fresh on return and out in 80 ms | M5 |
 | Cover zoom | 54024 morphing dialog, GooseUI; 39859 lightbox, Kokonut UI (free) | MIT | Native `<dialog>` with a two-way view transition, names set only during it; drag down to dismiss; focus returns | M6 |
 | Share history, notification day groups | 35051 timeline, kuratlielia/uiarc | MIT | Sticky day labels, `<time>` in `APP_TIME_ZONE`, a rail drawn with `scaleY`, arrow keys between rows | M6 |
 | Comments | 26900 comment thread, RMahammad/motiq | MIT | Pending, then sent, or failed with Retry; the key stays when the real id arrives, so focus stays (on `use:enhance`) | M6 |
 | Notifications | 47830 notification center, PrequelUI Animate; 52882 notification bell, xevrion/ui-lab | MIT | All and Unread, day groups, an Undo bar after dismissing; one last-read marker: the badge clears on open, the dots stay until the panel closes | M6 |
-| Picks archive | 28258 hover image list, SmoothUI | MIT | The row's cover follows the pointer; mouse and trackpad only | M6, lab choice |
+| Picks archive | 28258 hover image list, SmoothUI | MIT | The row's cover follows the pointer; mouse and trackpad only | M6 |
 | Error pages | 29364 error page, hirael | MIT | Retry and home; collapsible details with the request id, the time and a copy button | M7 |
 | Admin charts | 47840 KPI card, 45564 stat card | Reference | A chart inspected with arrow keys (`role="img"` with instructions); a delta coloured by which direction is good, with an arrow and a word for screen readers | M7 |
 | Theme cards | 554 theme toggle, Campsite | Reference | The System card shows the current OS scheme live | M7 |
 | API keys | 50811 data table, ui.cnippet.dev | MIT | The masked prefix in mono, last use, a row menu | M7 |
 | izgah.com screenshots | 1241 Safari frame, Magic UI | MIT | A pure SVG browser frame | M8 |
+| Picks deck on the board | 29138 coverflow carousel, SmoothUI | MIT | The pose of a cover by its distance from the middle (angle, scale, depth, opacity); arrow keys on the region; the position as "n / total". The drag engine is native scroll-snap and the pose is CSS (`animation-timeline: view(inline)`) | Wave 1 |
+| Popular links | 52867 leaderboard, xevrion/ui-lab | MIT | Rows glide to a new rank without a bounce; the leader is set apart; rank and score are read out | Wave 1 |
+| Week rhythm | 49917 bar chart, xevrion/ui-lab | MIT | The whole column is the hit target; one tab stop with arrow keys, Home and End; the other columns dim; the tooltip rides above the column | Wave 1 |
+| Cover tilt | 1448 tilt, Motion Primitives | MIT | Two springs from the pointer position to `rotateX` and `rotateY` | Wave 1 |
+| Section mosaic | 28111 hover expand, SmoothUI | MIT | One tile opens while the others make room, with `transform` instead of `width` | Wave 3 |
 
 ### 17.3 Not adopted
 
 *   **`link-preview` (Aceternity):** sends every link to microlink.io from the browser.
-*   **Blur Fade (Magic UI):** animates `filter: blur`; reveal-on-scroll does not suit a feed read every day.
+*   **Blur Fade (Magic UI):** animates `filter: blur`. Entries do settle into place while scrolling (§18.4), with `transform` and `opacity` only and never hiding text.
 *   **Morphing Dialog (Motion Primitives):** needs framer-motion; 54024 does the same natively.
 *   **Tweet cards:** fetch from X while the page renders; the social quote is built from unfurled data.
 *   **Count-up tickers:** count from zero whenever a number comes into view.
 *   **Bento grids, editorial heroes, folder cards:** landing-page designs with gradients and lifting cards.
 *   **Particle hearts:** particles are banned.
 *   **`expandable-tabs`:** no tab roles; animates width.
-*   **Circular theme reveal:** animates `clip-path`; the lab shows it beside the default cross-fade (§15).
+*   **Circular theme reveal (35718):** its licence could not be verified, so the idea is adopted (§18.4) and the code is written from scratch.
 *   **Other toasts and drawers:** our toaster and `vaul-svelte` already cover them.
+
+## 18. The living board and motion (2026-12-22)
+
+The feed was calm but plain: one column of identical cards and an empty right half. The home page becomes a board that shows what the team is doing, above and beside the same feed. Nothing here is decoration for its own sake: every colour comes from a link, a section or a person, and every module answers a question a returning member has.
+
+### 18.1 Decisions
+
+| Topic | Decision |
+| :--- | :--- |
+| React | None. 21st.dev motion is rewritten in Svelte; the React-free parts of `motion` are allowed (§18.5) |
+| Scope | The app first, then izgah.com. The browser extensions are not part of this work |
+| Home page | A living board (picks, the week, today, popular, people, sections) with the feed |
+| Boldness | Colour from content, plenty of motion: tilting covers, cards that settle while scrolling, a card that flows into its page. No decorative gradients, neon glow, shimmer, particles or endless motion |
+
+### 18.2 The home page
+
+```
+┌────────┬────────────────────────────┬────────────┐
+│ rail   │ Feed                       │ TODAY      │
+│        │ [share a link…           ] │ 5 links    │
+│        │ ┌ PICKS ─────────┬ WEEK ─┐ │ 8 comments │
+│        │ │  ◁  cover  ▷   │ ▪ ▪   │ │ POPULAR    │
+│        │ │  note, curator │ ▪▪▪ ▪ │ │ 1 ▣ ────   │
+│        │ └────────────────┴───────┘ │ 2 ▣ ────   │
+│        │ All · Article · Video …    │ PEOPLE     │
+│        │ Today ─────────── 5 links  │ ◉ ◉ ◉ ◉ ◉  │
+│        │ ┌ wide cover ────────────┐ │ SECTIONS   │
+│        │ └────────────────────────┘ │ ● ────     │
+│        │ ┌ video ───┐ ┌ repo ─────┐ │ ● ────     │
+└────────┴────────────────────────────┴────────────┘
+```
+
+*   **Grid:** container queries, not viewport queries. The main column is at most 760 px, the side column 272 to 320 px, and the side column shows when the container is at least 940 px wide. Below that its modules become one sideways-scrolling row between the board and the feed.
+*   **Reading pane:** opening an entry at ≥ 1280 px docks the pane, which narrows the container, so the side column gives way by itself; from about 1680 px both fit. While the pane is docked the modules are hidden rather than moved into the row, so the entry being read stays where it was.
+*   **Order in the document:** heading, composer, board, side modules, filter, feed. The visual order follows it at every width.
+*   **Section pages** keep the feed without a board.
+
+Modules:
+
+| Module | Shows | Behaviour |
+| :--- | :--- | :--- |
+| Picks deck | The last five picks as large covers with the curator's note | A native scroll-snap track with previous and next buttons, one marker per pick and arrow keys; it never moves by itself. Without picks it shows the week's most discussed link, and admins keep their hint |
+| Week rhythm | One tile per link of the last seven days, stacked by day, in the link's own colour and motif | A column names its day and count and leads to that day in the feed; today's label is jade. Tiles thin out when a day has many links |
+| Today | Links and comments so far, and who shared | Numbers change in place |
+| Popular | Five links ranked by the last seven days' comments and likes, with small covers | Rows glide when the ranking changes |
+| People | Up to five members by links shared this week | |
+| Sections' week | Every section with links this week, by count | A bar in the section's tone; the row leads to the section |
+
+### 18.3 Entry forms
+
+Every entry reads in the same order: the link (its picture, then its facts, title and description), the person (avatar, name, time, sections, note), the actions. The document order is the visual order.
+
+*   **Frame:** the card is a mat around its picture: 8 px of the card's own surface, tinted 8 % with the link's colour, then the picture with the concentric inner radius.
+*   **Lead:** the first link of a day with a good wide image (stored at 1000 px or more) spans the column with the picture on top. A 1.91:1 cover is never cropped.
+*   **Split:** other wide entries put the picture at the start and the text beside it; under 560 px of card width the picture goes on top.
+*   **Pair:** consecutive entries of one day without a wide image of their own (videos, repositories, social posts, small images, no image) stand side by side. `src/lib/feed/pack-rows.ts` only groups neighbours, so the order, `j`/`k` and the last-visit marker do not change.
+*   **Çini tile:** a link without a picture gets a wall of tiles: one motif drawn from its domain (`src/lib/feed/cini.ts`), mirrored in both directions, in two flat tones of the site icon's colour, with the icon or the monogram on a plate in the middle. A site without an icon takes one of the eight avatar tones from its domain, as members do; a monochrome icon keeps neutral tiles. The same motif is the link's tile in the week rhythm.
+*   **Repository:** a çini tile in the owner avatar's colour with that avatar on the plate; then `owner/name`, description, language, stars and topics.
+*   **Video:** a 16:9 poster with letterbox bars trimmed at ingest, a play mark and the length.
+*   **Social post:** the post's text set large instead of a picture.
+*   **Badges** ("New", "Pick") sit on the picture, on a solid ground.
+*   The picture opens the entry: the reading pane where it docks, otherwise the resource page. The title still opens the site.
+
+### 18.4 Motion
+
+| Moment | Motion | Duration | Reduced |
+| :--- | :--- | :--- | :--- |
+| First load of the board | Modules rise, the week's tiles land day by day, the deck fans out; once per page load, never on Back | ≤ 700 ms in all | none |
+| An entry scrolls into view | Settles by a few pixels and to full opacity, driven by the scroll position; text is readable throughout | with the scroll | none |
+| Deck | Covers turn towards the middle as they pass it, driven by the scroll position | with the scroll | flat covers |
+| Cover under a fine pointer | Tilts by at most 5° and follows on a spring | spring | none |
+| List highlight | Glides to the row under the pointer, fades out when it leaves | spring / 80 ms | static |
+| Own new share | The card leaves the composer and lands in its place, with a jade trail behind it | 600 ms | appears in place |
+| Any page to any page | The page changes with a short directional fade while the rail stays still; a link's cover and title flow into its page and back | 260 ms | none |
+| Theme switch (wave 2) | The new theme opens as a circle from the control (`clip-path`) | 400 ms | cross-fade or none |
+
+Rules:
+
+1.  Entrance motion plays once, on the first load. Content never waits, invisible, for JavaScript.
+2.  Typing, `j`/`k`, filters and ⌘K stay instant.
+3.  Only `transform` and `opacity` animate, except the theme reveal.
+4.  Nothing moves without a cause, and nothing loops except the loading trail.
+5.  Every effect is off under the conditions in §10.
+
+### 18.5 How motion is built
+
+1.  **The platform first:** View Transitions, `@starting-style`, `animation-timeline`, scroll-snap. A browser without them shows the finished state.
+2.  **Then Svelte:** `animate:flip`, transitions and the presets in `src/lib/motion`.
+3.  **`motion` only for pointer and spring motion:** `springValue`, `styleEffect`, `hover`, `press`, `inView` and `scroll`, imported from `motion` and loaded after the page with `whenIdle`. They measured 12.2 kB gzip and have their own budget of 14 kB in `pnpm size`. Not used: `motion/react`, `animateLayout` (34.5 kB) and `drag` (17.6 kB), whose work View Transitions and scroll-snap already do.
+
+### 18.6 Server data
+
+*   `getFeedRailSummary` gains today's sharers, the seven-day series with each link's colour, covers for popular links, avatars for members and the sections' week. It stays uncached (izgah-ui-v3 §5).
+*   The GitHub owner's avatar is stored through the site icon table under `github.com/<owner>`, with the same limits and 30-day refresh. No migration is needed.
+*   Letterbox bars are trimmed from video posters before they are encoded.
 
 ## Verification
 
