@@ -9,6 +9,15 @@
 @import 'tailwindcss/preflight.css' layer(reset);
 /* Scan only src/ for class names: docs, tests, the extensions and the site are not app UI. */
 @import 'tailwindcss/utilities.css' layer(utilities) source('.');
+/*
+ * Kit components no page uses yet. Their class names would add about 10 kB of CSS to every page, so
+ * Tailwind skips them; take a component off this list when a page starts to use it
+ * (tests/unit/css-sources.test.ts fails until then).
+ */
+@source not './lib/components/ui/{alert-dialog,avatar,badge,card,command,dialog,drawer}';
+@source not './lib/components/ui/{dropdown-menu,field,hover-card,input,input-group}';
+@source not './lib/components/ui/{pagination,popover,scroll-area,select,separator,sheet}';
+@source not './lib/components/ui/{sidebar,sonner,spinner,table,tabs,toggle,toggle-group,tooltip}';
 @import 'tw-animate-css';
 
 @import './lib/styles/palette.css';
