@@ -91,7 +91,7 @@ Screen-by-screen feedback from the team is collected during the review of this d
 *   CSS transitions and `@starting-style` for the entry of popovers, menus and dialogs; `tw-animate-css` for the `data-state` animations that shadcn-svelte components expect.
 *   `svelte/transition` (`fly`, `fade`, `scale`, `crossfade`), `svelte/animate` (`flip`) and `svelte/motion` (`Spring`, `Tween`) for lists, numbers and direct manipulation.
 *   The View Transitions API for page-level changes (feed to resource, panel open and close, section switch), as `src/routes/(app)/+layout.svelte` already does.
-*   `motion/mini` (about 2.5 KB) only if a spring or drag interaction cannot be built with the above, and only through a note in this document.
+*   `motion/mini` (about 2.5 KB) only if a spring or drag interaction cannot be built with the above, and only through a note in this document. *Amended on 2026-12-22 by [izgah-ui-v6.md](./izgah-ui-v6.md) §18.5: the React-free parts of `motion` are allowed for pointer and spring motion.*
 *   Presets live in `src/lib/motion/`: durations, easings, spring settings, transition wrappers and an `AnimatedNumber.svelte` built on `Tween`.
 
 ### 1.5 Not used
