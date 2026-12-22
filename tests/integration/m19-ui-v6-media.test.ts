@@ -13,7 +13,7 @@ import {
 } from '../../src/lib/server/db/schema';
 import { _loadFeedPage } from '../../src/routes/(app)/+page.server';
 import { backfillMediaColours } from '../../src/lib/server/media/backfill';
-import { refreshSiteIcon } from '../../src/lib/server/media/site-icons';
+import { refreshRepoOwnerIcon, refreshSiteIcon } from '../../src/lib/server/media/site-icons';
 import {
 	AVATAR_SHAPE,
 	cleanupOrphanMediaAssets,
@@ -304,6 +304,65 @@ describe('UI v6 media pipeline (izgah-ui-v6.md §1, §2, §9)', () => {
 			},
 			site: { iconKey: null, iconPx: null, accent: null }
 		});
+	});
+
+	it('stores a repository owner next to the site icons and adds it to the repo card', async () => {
+		const png = await solidImage(160, 160, [230, 80, 40]);
+		const requested: string[] = [];
+		const options = {
+			fetchBytes: async (url: string) => {
+				requested.push(url);
+				return { status: 200, bytes: png };
+			},
+			mediaOptions: { storageDir: mediaDir, ...NO_DISK_GUARD }
+		};
+		expect(await refreshRepoOwnerIcon('https://github.com/Acme/tool', options)).toBe('ok');
+		expect(await refreshRepoOwnerIcon('https://github.com/acme/other', options)).toBe('fresh');
+		expect(await refreshRepoOwnerIcon('https://example.test/acme/tool', options)).toBeNull();
+		expect(requested).toEqual(['https://github.com/Acme.png?size=160']);
+
+		const [author] = await testDb
+			.insert(users)
+			.values({ name: 'Ada', email: 'ada@example.test' })
+			.returning();
+		const [repo, article] = await testDb
+			.insert(canonicalResources)
+			.values([
+				{
+					canonicalUrl: 'https://github.com/Acme/tool',
+					domain: 'github.com',
+					contentType: 'repo' as const,
+					unfurlStatus: 'ready' as const
+				},
+				{
+					canonicalUrl: 'https://github.com/acme/tool/discussions/1',
+					domain: 'github.com',
+					contentType: 'web' as const,
+					unfurlStatus: 'ready' as const
+				}
+			])
+			.returning();
+		await testDb.insert(linkShares).values(
+			[repo, article].map((resource) => ({
+				resourceId: resource.id,
+				authorId: author.id,
+				rawUrl: resource.canonicalUrl,
+				isFeedVisible: true
+			}))
+		);
+		const page = await _loadFeedPage({
+			depends: () => {},
+			url: new URL('http://izgah.test/'),
+			viewerUserId: author.id,
+			viewerRole: 'member'
+		});
+		const byId = new Map(page.items.map((item) => [item.resource.id, item.resource]));
+		const owner = byId.get(repo.id)?.owner;
+		expect(owner).toMatchObject({ iconKey: expect.any(String), iconPx: 128 });
+		// An orange.
+		expect(owner?.accent?.h).toBeGreaterThan(25);
+		expect(owner?.accent?.h).toBeLessThan(50);
+		expect(byId.get(article.id)?.owner).toBeNull();
 	});
 
 	it('looks for icon candidates only when the stored icon is stale', async () => {

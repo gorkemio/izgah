@@ -34,6 +34,22 @@ export function isYouTubeUnfurlTarget(parsedUrl: URL): boolean {
 	return false;
 }
 
+/**
+ * oEmbed names the 480×360 poster, which boxes wide videos in black bars. Most videos also have a
+ * 1280×720 poster next to it; older ones answer 404.
+ */
+function largePosterUrl(thumbnailUrl: string | null): string | null {
+	if (!thumbnailUrl) {
+		return null;
+	}
+	const url = new URL(thumbnailUrl);
+	if (!matchesDomain(asciiLower(url.hostname), 'ytimg.com')) {
+		return null;
+	}
+	const match = /^(\/vi\/[\w-]+\/)(?:hq|mq|sd)?default\.jpg$/.exec(url.pathname);
+	return match ? `${url.origin}${match[1]}maxresdefault.jpg` : null;
+}
+
 interface YouTubeOEmbedResponse {
 	title?: unknown;
 	author_name?: unknown;
@@ -104,6 +120,7 @@ export async function fetchYouTubeMetadata(
 		typeof parsed.thumbnail_url === 'string' ? parsed.thumbnail_url : null,
 		targetUrl
 	);
+	const largeThumbnailUrl = largePosterUrl(thumbnailUrl);
 
 	return {
 		metadata: {
@@ -112,6 +129,7 @@ export async function fetchYouTubeMetadata(
 			siteName,
 			providerMeta: authorName ? { authorName } : null,
 			thumbnailUrl,
+			...(largeThumbnailUrl ? { largeThumbnailUrl } : {}),
 			ogType: null
 		},
 		shortCircuited: false

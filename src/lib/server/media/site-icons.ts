@@ -14,12 +14,15 @@ import {
 	detectRasterFormat,
 	ensureMediaAssetFileInTx,
 	lockMediaAssetKeyInTx,
+	OWNER_ICON_SHAPE,
 	processAndWriteThumbnailToDisk,
 	SITE_ICON_SHAPE,
 	upsertAndIncrementMediaAssetInTx,
+	type ImageShape,
 	type MediaDiskCheckOptions,
 	type StoredThumbnailAsset
 } from '#lib/server/media/storage.ts';
+import { parseGitHubRepoTarget } from '#lib/server/unfurl/adapters/github.ts';
 import { safeFetchBytes, type SafeFetchOptions } from '#lib/server/unfurl/safe-fetch.ts';
 
 export const SITE_ICON_REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
@@ -36,6 +39,8 @@ export interface RefreshSiteIconOptions {
 	fetchBytes?: FetchIconBytes;
 	safeFetchOptions?: SafeFetchOptions;
 	mediaOptions?: MediaDiskCheckOptions;
+	/** Stored size; a site icon unless given. */
+	shape?: ImageShape;
 	now?: Date;
 }
 
@@ -146,7 +151,7 @@ export async function refreshSiteIcon(
 				const written = await processAndWriteThumbnailToDisk(
 					raster,
 					options.mediaOptions,
-					SITE_ICON_SHAPE
+					options.shape ?? SITE_ICON_SHAPE
 				);
 				if (written.status !== 'stored') {
 					return 'failed';
@@ -173,4 +178,24 @@ export async function refreshSiteIcon(
 		});
 		return 'failed';
 	}
+}
+
+/**
+ * Stores the avatar of a GitHub repository's owner next to the site icons, under
+ * `github.com/<owner>` (docs/designs/izgah-ui-v6.md §18.6), with the same limits and refresh period.
+ * Other links are ignored.
+ */
+export async function refreshRepoOwnerIcon(
+	canonicalUrl: string,
+	options: Omit<RefreshSiteIconOptions, 'shape'> = {}
+): Promise<SiteIconOutcome | null> {
+	const target = parseGitHubRepoTarget(new URL(canonicalUrl));
+	if (!target) {
+		return null;
+	}
+	return refreshSiteIcon(
+		`github.com/${target.owner}`,
+		[`https://github.com/${encodeURIComponent(target.owner)}.png?size=160`],
+		{ ...options, shape: OWNER_ICON_SHAPE }
+	);
 }

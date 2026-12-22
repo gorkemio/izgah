@@ -13,7 +13,6 @@ import {
 	decrementMediaAssetRefInTx,
 	ensureMediaAssetFileInTx,
 	lockMediaAssetKeyInTx,
-	processAndWriteThumbnailToDisk,
 	upsertAndIncrementMediaAssetInTx,
 	type MediaDiskCheckOptions,
 	type StoredThumbnailAsset
@@ -23,8 +22,9 @@ import {
 	type AdapterOptions,
 	type UnfurlMetadata
 } from '#lib/server/unfurl/adapters/index.ts';
-import { MAX_IMAGE_BYTES, safeFetchBytes, SafeFetchError } from '#lib/server/unfurl/safe-fetch.ts';
-import { refreshSiteIcon } from '#lib/server/media/site-icons.ts';
+import { storePreviewImage } from '#lib/server/unfurl/preview-image.ts';
+import { SafeFetchError } from '#lib/server/unfurl/safe-fetch.ts';
+import { refreshRepoOwnerIcon, refreshSiteIcon } from '#lib/server/media/site-icons.ts';
 import { fetchHtmlMetadata } from '#lib/server/unfurl/adapters/html-meta.ts';
 
 export const UNFURL_LEASE_DURATION_MS = 90_000;
@@ -510,8 +510,9 @@ async function unlinkIfUnreferencedMediaAsset(
 }
 
 /**
- * Refreshes the site icon of the job's domain (docs/designs/izgah-ui-v5.md §10.1). Best effort:
- * refreshSiteIcon never throws and skips domains fetched in the last 30 days.
+ * Refreshes the site icon of the job's domain (docs/designs/izgah-ui-v5.md §10.1) and, for a GitHub
+ * repository, its owner's avatar. Best effort: neither throws, and both skip what was fetched in the
+ * last 30 days.
  */
 async function refreshResourceSiteIcon(
 	job: ClaimedUnfurlJob,
@@ -519,13 +520,20 @@ async function refreshResourceSiteIcon(
 	options: { adapterOptions?: AdapterOptions; mediaOptions?: MediaDiskCheckOptions }
 ): Promise<void> {
 	const [resource] = await db
-		.select({ domain: canonicalResources.domain })
+		.select({
+			domain: canonicalResources.domain,
+			canonicalUrl: canonicalResources.canonicalUrl
+		})
 		.from(canonicalResources)
 		.where(eq(canonicalResources.id, job.resourceId))
 		.limit(1);
 	if (!resource?.domain) {
 		return;
 	}
+	const iconOptions = {
+		safeFetchOptions: options.adapterOptions?.safeFetchOptions,
+		mediaOptions: options.mediaOptions
+	};
 	const favicon = `https://${resource.domain}/favicon.ico`;
 	// API adapters (YouTube, GitHub, X) never read the page head, so ask the site's home page for its
 	// icons instead of settling for /favicon.ico (docs/designs/izgah-ui-v6.md §9). The finder runs at
@@ -538,10 +546,8 @@ async function refreshResourceSiteIcon(
 			return [favicon];
 		}
 	};
-	await refreshSiteIcon(resource.domain, candidates?.length ? candidates : finder, {
-		safeFetchOptions: options.adapterOptions?.safeFetchOptions,
-		mediaOptions: options.mediaOptions
-	});
+	await refreshSiteIcon(resource.domain, candidates?.length ? candidates : finder, iconOptions);
+	await refreshRepoOwnerIcon(resource.canonicalUrl, iconOptions);
 }
 
 export async function executeClaimedJob(
@@ -561,20 +567,14 @@ export async function executeClaimedJob(
 
 		if (adapterResult.metadata.thumbnailUrl) {
 			try {
-				const imageResponse = await safeFetchBytes(adapterResult.metadata.thumbnailUrl, {
-					...options.adapterOptions?.safeFetchOptions,
-					signal: options.signal ?? options.adapterOptions?.safeFetchOptions?.signal,
-					maxBytes: MAX_IMAGE_BYTES
+				storedAsset = await storePreviewImage(adapterResult.metadata, {
+					isVideo: classifyContentType(job.targetUrl) === 'video',
+					safeFetchOptions: {
+						...options.adapterOptions?.safeFetchOptions,
+						signal: options.signal ?? options.adapterOptions?.safeFetchOptions?.signal
+					},
+					mediaOptions: options.mediaOptions
 				});
-				if (imageResponse.status >= 200 && imageResponse.status < 300) {
-					const writeResult = await processAndWriteThumbnailToDisk(
-						imageResponse.bytes,
-						options.mediaOptions
-					);
-					if (writeResult.status === 'stored') {
-						storedAsset = writeResult.asset;
-					}
-				}
 			} catch (thumbnailError) {
 				if (options.signal?.aborted) {
 					throw thumbnailError;

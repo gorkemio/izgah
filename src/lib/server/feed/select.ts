@@ -1,9 +1,9 @@
 /**
  * The resource columns every link card needs (feed, search, resource page, picks), with the v6 media
  * fields (docs/designs/izgah-ui-v6.md §2, §9). Callers spread {@link resourceCardColumns} into their
- * select, add the three left joins below and map rows with {@link toFeedResource}.
+ * select, add the five left joins below and map rows with {@link toFeedResource}.
  */
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { canonicalResources, mediaAssets, siteIcons } from '#lib/server/db/schema.ts';
 import { mediaKind } from '#lib/feed/media-kind.ts';
@@ -16,6 +16,18 @@ export const iconAssets = alias(mediaAssets, 'icon_assets');
 export const thumbnailJoinOn = eq(canonicalResources.thumbnailAssetKey, mediaAssets.assetKey);
 export const siteIconJoinOn = eq(siteIcons.domain, canonicalResources.domain);
 export const iconAssetJoinOn = eq(iconAssets.assetKey, siteIcons.assetKey);
+
+/** The avatar of a repository's owner, stored as `<host>/<owner>` (izgah-ui-v6.md §18.6). */
+export const ownerIcons = alias(siteIcons, 'owner_icons');
+export const ownerIconAssets = alias(mediaAssets, 'owner_icon_assets');
+export const ownerIconJoinOn = and(
+	eq(canonicalResources.contentType, 'repo'),
+	eq(
+		ownerIcons.domain,
+		sql`${canonicalResources.domain} || '/' || lower(split_part(${canonicalResources.canonicalUrl}, '/', 4))`
+	)
+);
+export const ownerIconAssetJoinOn = eq(ownerIconAssets.assetKey, ownerIcons.assetKey);
 
 /** Characters of readable text per minute: about 200 words of 6 characters with the space. */
 const CHARS_PER_MINUTE = 1200;
@@ -49,7 +61,11 @@ export const resourceCardColumns = {
 	siteIconAssetKey: siteIcons.assetKey,
 	siteIconWidth: iconAssets.width,
 	siteIconAccentHue: iconAssets.accentHue,
-	siteIconAccentChroma: iconAssets.accentChroma
+	siteIconAccentChroma: iconAssets.accentChroma,
+	ownerIconAssetKey: ownerIcons.assetKey,
+	ownerIconWidth: ownerIconAssets.width,
+	ownerIconAccentHue: ownerIconAssets.accentHue,
+	ownerIconAccentChroma: ownerIconAssets.accentChroma
 };
 
 export interface ResourceCardRow {
@@ -78,6 +94,10 @@ export interface ResourceCardRow {
 	siteIconWidth: number | null;
 	siteIconAccentHue: number | null;
 	siteIconAccentChroma: number | null;
+	ownerIconAssetKey: string | null;
+	ownerIconWidth: number | null;
+	ownerIconAccentHue: number | null;
+	ownerIconAccentChroma: number | null;
 }
 
 function accent(hue: number | null, chroma: number | null): ContentAccent | null {
@@ -128,6 +148,13 @@ export function toFeedResource(row: ResourceCardRow): FeedResource {
 			iconKey: row.siteIconAssetKey,
 			iconPx: row.siteIconAssetKey ? row.siteIconWidth : null,
 			accent: row.siteIconAssetKey ? accent(row.siteIconAccentHue, row.siteIconAccentChroma) : null
-		}
+		},
+		owner: row.ownerIconAssetKey
+			? {
+					iconKey: row.ownerIconAssetKey,
+					iconPx: row.ownerIconWidth,
+					accent: accent(row.ownerIconAccentHue, row.ownerIconAccentChroma)
+				}
+			: null
 	};
 }

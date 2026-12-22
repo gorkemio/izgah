@@ -14,6 +14,8 @@ export interface UnfurlMetadata {
 	siteName: string | null;
 	providerMeta: ProviderMeta | null;
 	thumbnailUrl: string | null;
+	/** A larger copy of the same image that may not exist; tried before `thumbnailUrl`. */
+	largeThumbnailUrl?: string;
 	ogType: string | null;
 	/** Readable page text (HTML pages only; docs/designs/izgah-smart-capture.md §4). */
 	contentText?: string | null;

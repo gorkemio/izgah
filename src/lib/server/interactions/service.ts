@@ -2,6 +2,10 @@ import { and, asc, count, desc, eq, exists, inArray, isNull, ne, or, sql } from 
 import {
 	iconAssets,
 	iconAssetJoinOn,
+	ownerIconAssetJoinOn,
+	ownerIconAssets,
+	ownerIconJoinOn,
+	ownerIcons,
 	resourceCardColumns,
 	siteIconJoinOn,
 	thumbnailJoinOn,
@@ -796,6 +800,8 @@ export async function getResourceDiscussion(input: {
 		.leftJoin(mediaAssets, thumbnailJoinOn)
 		.leftJoin(siteIcons, siteIconJoinOn)
 		.leftJoin(iconAssets, iconAssetJoinOn)
+		.leftJoin(ownerIcons, ownerIconJoinOn)
+		.leftJoin(ownerIconAssets, ownerIconAssetJoinOn)
 		.where(eq(canonicalResources.id, input.resourceId))
 		.limit(1);
 

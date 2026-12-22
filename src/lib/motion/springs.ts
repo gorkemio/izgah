@@ -21,8 +21,8 @@ export interface TiltSpring {
 
 /** Two springs that turn `element`; its parent holds the perspective. */
 export function createTilt(element: HTMLElement): TiltSpring {
-	const rotateX = springValue(0, TILT_SPRING);
-	const rotateY = springValue(0, TILT_SPRING);
+	const rotateX = springValue<number>(0, TILT_SPRING);
+	const rotateY = springValue<number>(0, TILT_SPRING);
 	const cancel = styleEffect(element, { rotateX, rotateY });
 	return {
 		set(nextX, nextY) {
@@ -46,7 +46,7 @@ export interface GlideSpring {
 
 /** One spring that moves `element` down and up a list. */
 export function createGlide(element: HTMLElement): GlideSpring {
-	const y = springValue(0, GLIDE_SPRING);
+	const y = springValue<number>(0, GLIDE_SPRING);
 	const cancel = styleEffect(element, { y });
 	return {
 		moveTo(top, instant) {

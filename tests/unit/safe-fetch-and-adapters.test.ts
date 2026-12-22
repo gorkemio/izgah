@@ -677,6 +677,7 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 	describe('Adapters (YouTube oEmbed, X oEmbed, GitHub API + OG fallback, streaming HTML)', () => {
 		it('parses YouTube oEmbed metadata and retries 5xx/429', async () => {
 			let mode: 'ok' | 'rate_limit' = 'ok';
+			let thumbnailUrl = 'https://www.youtube.com/vi/abc123/hqdefault.jpg';
 			httpsHandler = (req, res) => {
 				if (req.url?.startsWith('/oembed')) {
 					if (mode === 'rate_limit') {
@@ -688,7 +689,7 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 							title: 'Svelte 5 Runes Tutorial',
 							author_name: 'Svelte Society',
 							provider_name: 'YouTube',
-							thumbnail_url: 'https://www.youtube.com/vi/abc123/hqdefault.jpg'
+							thumbnail_url: thumbnailUrl
 						})
 					);
 					return;
@@ -710,6 +711,19 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 				providerMeta: { authorName: 'Svelte Society' },
 				thumbnailUrl: 'https://www.youtube.com/vi/abc123/hqdefault.jpg',
 				ogType: null
+			});
+
+			// YouTube's own image host also has a larger poster (izgah-ui-v6.md §18.6).
+			thumbnailUrl = 'https://i.ytimg.com/vi/abc123/hqdefault.jpg';
+			const withLargePoster = await unfurlTargetUrl('https://www.youtube.com/watch?v=abc123', {
+				safeFetchOptions: {
+					lookup: publicLookup,
+					testConnectOverride: localConnectOverride
+				}
+			});
+			expect(withLargePoster.metadata).toMatchObject({
+				thumbnailUrl: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg',
+				largeThumbnailUrl: 'https://i.ytimg.com/vi/abc123/maxresdefault.jpg'
 			});
 
 			mode = 'rate_limit';

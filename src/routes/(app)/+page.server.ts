@@ -42,6 +42,10 @@ import type { FeedShareAttribution, FeedShareItem, FeedShareSuggestion } from '#
 import {
 	iconAssets,
 	iconAssetJoinOn,
+	ownerIconAssetJoinOn,
+	ownerIconAssets,
+	ownerIconJoinOn,
+	ownerIcons,
 	resourceCardColumns,
 	siteIconJoinOn,
 	thumbnailJoinOn,
@@ -159,6 +163,8 @@ export async function _loadFeedPage(options: {
 		.leftJoin(mediaAssets, thumbnailJoinOn)
 		.leftJoin(siteIcons, siteIconJoinOn)
 		.leftJoin(iconAssets, iconAssetJoinOn)
+		.leftJoin(ownerIcons, ownerIconJoinOn)
+		.leftJoin(ownerIconAssets, ownerIconAssetJoinOn)
 		.where(and(...conditions))
 		.orderBy(desc(linkShares.createdAt), desc(linkShares.id))
 		.limit(FEED_PAGE_SIZE + 1);

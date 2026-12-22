@@ -60,6 +60,8 @@ export interface FeedResource {
 	readingMinutes: number | null;
 	media: FeedMedia;
 	site: FeedSite;
+	/** A repository owner's avatar, when it is stored. */
+	owner: FeedSite | null;
 }
 
 export type FeedShareAttribution =
