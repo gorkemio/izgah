@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	// The e2e server keeps its own dependency cache: sharing one with an open `pnpm dev` replaces the
+	// files that server has already handed to the browser, and its pages stop hydrating.
+	cacheDir: process.env.PLAYWRIGHT_E2E ? 'node_modules/.vite-e2e' : undefined,
 	plugins: [
 		// Tailwind CSS v4 (docs/designs/izgah-ui-v5.md §1.1); must run before the SvelteKit plugin.
 		tailwindcss(),
