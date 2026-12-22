@@ -64,6 +64,17 @@ export interface FeedResource {
 	owner: FeedSite | null;
 }
 
+/** A section as a link's card shows it. */
+export interface SectionRef {
+	id: string;
+	slug: string;
+	name: string;
+	/** Admin-chosen tone 1–8; null means the tone derived from the id (izgah-ui-v6.md §3.3). */
+	tone: number | null;
+	/** Key of the section's icon from the curated set; null shows a tone dot. */
+	icon: string | null;
+}
+
 export type FeedShareAttribution =
 	| {
 			kind: 'original-deleted';
@@ -89,11 +100,7 @@ export interface FeedShareItem {
 		avatarAssetKey?: string | null;
 	};
 	resource: FeedResource;
-	sections: Array<{
-		id: string;
-		slug: string;
-		name: string;
-	}>;
+	sections: SectionRef[];
 	attribution: FeedShareAttribution | null;
 	/** Section suggestions, present only for the author and admins (smart capture §10). */
 	suggestions?: FeedShareSuggestion[];

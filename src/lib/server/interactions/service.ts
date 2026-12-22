@@ -11,18 +11,17 @@ import {
 	thumbnailJoinOn,
 	toFeedResource
 } from '#lib/server/feed/select.ts';
-import type { FeedResource } from '#lib/types/feed.ts';
+import { listSectionsByShare } from '#lib/server/sections/service.ts';
+import type { FeedResource, SectionRef } from '#lib/types/feed.ts';
 import { db, type Database } from '#lib/server/db/client.ts';
 import {
 	canonicalResources,
-	linkShareSections,
 	linkShares,
 	mediaAssets,
 	siteIcons,
 	notifications,
 	resourceComments,
 	resourceLikes,
-	sections,
 	users,
 	type NotificationKind,
 	type SourceChannel,
@@ -128,11 +127,7 @@ export interface ResourceDiscussionShareItem {
 		avatarAssetKey?: string | null;
 	};
 	resource: FeedResource & { likedByViewer: boolean };
-	sections: Array<{
-		id: string;
-		slug: string;
-		name: string;
-	}>;
+	sections: SectionRef[];
 	attribution: ResourceDiscussionShareAttribution | null;
 }
 
@@ -860,24 +855,7 @@ export async function getResourceDiscussion(input: {
 	}
 
 	const shareIds = activeShareRows.map((share) => share.id);
-	const sectionRows = await db
-		.select({
-			shareId: linkShareSections.shareId,
-			id: sections.id,
-			slug: sections.slug,
-			name: sections.name
-		})
-		.from(linkShareSections)
-		.innerJoin(sections, eq(linkShareSections.sectionId, sections.id))
-		.where(inArray(linkShareSections.shareId, shareIds))
-		.orderBy(asc(sections.sortOrder), asc(sections.name));
-
-	const sectionsByShareId = new Map<string, Array<{ id: string; slug: string; name: string }>>();
-	for (const row of sectionRows) {
-		const list = sectionsByShareId.get(row.shareId) ?? [];
-		list.push({ id: row.id, slug: row.slug, name: row.name });
-		sectionsByShareId.set(row.shareId, list);
-	}
+	const sectionsByShareId = await listSectionsByShare(shareIds);
 
 	const likedByViewer = likedSet.has(resourceRow.id);
 	const cardResource = toFeedResource(resourceRow);
