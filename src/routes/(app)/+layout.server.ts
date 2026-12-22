@@ -7,7 +7,7 @@ import {
 	THEME_COOKIE
 } from '#lib/server/http/theme.ts';
 import { detectModifierKey } from '#lib/platform.ts';
-import { listSections } from '#lib/server/sections/service.ts';
+import { countSharesBySection, listSections } from '#lib/server/sections/service.ts';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ locals, url, cookies, request }) => {
@@ -15,7 +15,7 @@ export const load: LayoutServerLoad = async ({ locals, url, cookies, request }) 
 		redirect(303, '/login');
 	}
 
-	const sections = await listSections();
+	const [sections, counts] = await Promise.all([listSections(), countSharesBySection()]);
 
 	return {
 		user: {
@@ -26,6 +26,8 @@ export const load: LayoutServerLoad = async ({ locals, url, cookies, request }) 
 			avatarAssetKey: locals.user.avatarAssetKey ?? null
 		},
 		sections,
+		/** Links per section, for the rail. */
+		sectionCounts: Object.fromEntries(counts),
 		theme: parseThemePreference(cookies.get(THEME_COOKIE)),
 		palette: parsePalette((name) => cookies.get(name)),
 		effects: parseEffectLevel(cookies.get(EFFECTS_COOKIE)),

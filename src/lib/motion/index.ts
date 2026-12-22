@@ -25,6 +25,8 @@ export const DURATION = {
 	pop: 180,
 	pane: 240,
 	sheet: 450,
+	/** The new theme, opening from its control (§18.4). */
+	reveal: 400,
 	/** The viewer's own new share, from the composer to the feed (§18.4). */
 	flight: 600
 } as const;

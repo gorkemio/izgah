@@ -20,7 +20,8 @@ function foldChar(char: string): string {
 	return stripped.length === 1 ? stripped : lower.length === 1 ? lower : char;
 }
 
-function fold(text: string): string {
+/** Folds a text character by character, for matching that ignores case and accents. */
+export function fold(text: string): string {
 	let out = '';
 	for (const char of text) {
 		// Astral characters (emoji) never match a term; keep their UTF-16 length.

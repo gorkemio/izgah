@@ -5,6 +5,10 @@
  * Both are attachments (`{@attach tilt()}`). They answer only to a mouse or trackpad, do nothing
  * under reduced effects and get their springs from `springs.ts` once the page is idle, so a page is
  * complete without them.
+ *
+ * The gliding highlight is adapted from educlopez/smoothui
+ * packages/smoothui/components/fluid-hover-highlight (MIT, © 2024 Eduardo Calvo); found via
+ * https://21st.dev/@educalvolpz/components/fluid-hover-highlight
  */
 import type { Attachment } from 'svelte/attachments';
 import { whenIdle } from '#lib/client/idle.ts';

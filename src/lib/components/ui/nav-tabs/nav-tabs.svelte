@@ -1,9 +1,8 @@
 <!--
   Navigation tabs (izgah-ui-v6.md §17.2): page links marked with `aria-current`, not tab roles. A
-  hover pill appears under the pointer. The underline's two edges follow their own springs, the edge
-  facing the new link leading, so the line stretches toward it and then gathers under it; it moves
-  with transforms only (translate and scale). The server draws the underline under the current link,
-  and the measured one takes over after hydration.
+  hover pill appears under the pointer. The underline stretches toward the new link and gathers under
+  it (motion/edge-line.svelte.ts). The server draws the underline under the current link, and the
+  measured one takes over after hydration.
 
   Adapted from xevrion/ui-lab src/lab/components/sliding-tabs.tsx (MIT, © 2026 Yash Bavadiya);
   found via https://21st.dev/@xevrion/components/xevrion-sliding-tabs
@@ -21,8 +20,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { navigating } from '$app/state';
-	import { effectsReduced } from '#lib/motion/index.ts';
-	import { Settle } from '#lib/motion/settle.svelte.ts';
+	import { EdgeLine } from '#lib/motion/edge-line.svelte.ts';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -32,13 +30,7 @@
 
 	let { items, class: className }: Props = $props();
 
-	// Settle times of the two edges, as in the source: the edge facing the new link lands within
-	// 200 ms, the far edge lets go later and catches up by about 340 ms.
-	const LEAD = 200;
-	const TAIL = 340;
-
-	const left = new Settle();
-	const right = new Settle();
+	const line = new EdgeLine();
 
 	let rail = $state<HTMLElement | null>(null);
 	let ready = $state(false);
@@ -62,19 +54,7 @@
 		if (!link) {
 			return;
 		}
-		const nextLeft = link.offsetLeft;
-		const nextRight = link.offsetLeft + link.offsetWidth;
-		if (instant || effectsReduced()) {
-			left.set(nextLeft, 0);
-			right.set(nextRight, 0);
-			return;
-		}
-		if (nextLeft === left.target && nextRight === right.target) {
-			return;
-		}
-		const rightward = nextRight > right.target;
-		left.set(nextLeft, rightward ? TAIL : LEAD);
-		right.set(nextRight, rightward ? LEAD : TAIL);
+		line.moveTo(link.offsetLeft, link.offsetLeft + link.offsetWidth, instant);
 	}
 
 	// Only the target and the element drive this; reading the springs here would re-run it with
@@ -143,8 +123,8 @@
 	<span
 		class="nav-tabs-line"
 		aria-hidden="true"
-		style:translate="{left.current}px 0"
-		style:scale="{Math.max(right.current - left.current, 0)} 1"
+		style:translate="{line.start}px 0"
+		style:scale="{line.size} 1"
 	></span>
 </div>
 

@@ -1,8 +1,8 @@
 <!--
 	App rail (≥ 768px) and mobile top bar (< 768px), docs/designs/izgah-ui-v5.md §4.
 
-	Jade: solid surfaces and hairlines, icons with labels, the accent only on the active item and
-	counts. Accessible names and E2E hooks follow izgah-ui-v2.md §12 (one "Ana gezinme" landmark at
+	Jade: solid surfaces and hairlines, icons with labels, the accent only on the active item. Below
+	768px the bar is glass and draws its hairline once the page has scrolled (izgah-ui-v6.md §7). Accessible names and E2E hooks follow izgah-ui-v2.md §12 (one "Ana gezinme" landmark at
 	every width: below 768px the rail navigation is display:none and BottomTabBar takes over).
 -->
 <script lang="ts">
@@ -11,20 +11,19 @@
 	import { page } from '$app/state';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Award from '@lucide/svelte/icons/award';
-	import Inbox from '@lucide/svelte/icons/inbox';
 	import KeyRound from '@lucide/svelte/icons/key-round';
-	import Layers from '@lucide/svelte/icons/layers';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
-	import Shield from '@lucide/svelte/icons/shield';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import NotificationBell from '#lib/components/notifications/NotificationBell.svelte';
 	import ThemeForm from '#lib/components/shell/ThemeForm.svelte';
-	import * as Popover from '#lib/components/ui/popover/index.ts';
+	import PopoverPanel from '#lib/components/platform/PopoverPanel.svelte';
+	import RailNav from '#lib/components/shell/RailNav.svelte';
+	import { clearRecentSearches } from '#lib/client/recent-searches.ts';
+	import { glide } from '#lib/motion/pointer.ts';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
-	import SectionMark from '#lib/components/sections/SectionMark.svelte';
 
 	interface SectionLink {
 		id: string;
@@ -37,6 +36,8 @@
 	interface Props {
 		user: { id: string; name: string; role: 'member' | 'admin'; avatarAssetKey?: string | null };
 		sections: SectionLink[];
+		/** Links per section id. */
+		sectionCounts: Record<string, number>;
 		theme: 'light' | 'dark' | 'system';
 		activeSection: SectionLink | null;
 		headerQuery: string;
@@ -49,6 +50,7 @@
 	let {
 		user,
 		sections,
+		sectionCounts,
 		theme,
 		activeSection,
 		headerQuery,
@@ -71,21 +73,18 @@
 
 	const pathname = $derived(page.url.pathname);
 	const onSearchPage = $derived(pathname === '/search');
-	let accountOpen = $state(false);
 
 	function handleCompose(event: MouseEvent): void {
 		event.preventDefault();
 		onCompose();
 	}
 
-	const navItem =
-		'relative flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] tracking-[-0.005em] text-muted-foreground no-underline transition-colors before:absolute before:top-2 before:bottom-2 before:-left-2 before:hidden before:w-[2px] before:rounded-full before:bg-primary hover:bg-sidebar-accent/70 hover:text-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:before:block pointer-coarse:min-h-11';
 	const menuItem =
-		'flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-foreground transition-colors hover:bg-accent pointer-coarse:min-h-11';
+		'account-item glide-row flex min-h-8 w-full items-center gap-2.5 px-2 text-[13px] text-foreground no-underline pointer-coarse:min-h-11';
 </script>
 
 <header
-	class="site-header is-rail sticky top-0 z-30 self-start border-hairline bg-sidebar max-md:flex max-md:h-(--header-h) max-md:items-center max-md:justify-between max-md:border-b max-md:px-(--gutter) md:h-dvh md:border-r"
+	class="site-header is-rail sticky top-0 z-30 self-start border-hairline max-md:flex max-md:h-(--header-h) max-md:items-center max-md:justify-between max-md:border-b max-md:glass max-md:px-(--gutter) md:h-dvh md:border-r md:bg-sidebar"
 >
 	<div class="contents md:flex md:h-full md:flex-col md:gap-1 md:overflow-y-auto md:p-3">
 		<!-- Brand -->
@@ -178,57 +177,7 @@
 			</button>
 		</form>
 
-		<!-- Navigation -->
-		<nav aria-label={t('nav.main')} class="rail-nav mt-3 flex flex-col gap-px max-md:hidden">
-			<a href="/" class={navItem} aria-current={pathname === '/' ? 'page' : undefined}>
-				<Inbox class="size-[15px] shrink-0" aria-hidden="true" />
-				<span>{t('nav.feed')}</span>
-			</a>
-			<a href="/picks" class={navItem} aria-current={pathname === '/picks' ? 'page' : undefined}>
-				<Award class="size-[15px] shrink-0" aria-hidden="true" />
-				<span>{t('nav.picks')}</span>
-			</a>
-
-			<p class="mt-4 mb-1 px-2.5 text-[11px] font-medium text-muted-foreground" aria-hidden="true">
-				{t('nav.sections')}
-			</p>
-			<ul role="list" class="flex flex-col gap-px">
-				{#each sections as section (section.id)}
-					{@const sectionPath = `/sections/${section.slug}`}
-					<li>
-						<a
-							href={sectionPath}
-							class={navItem}
-							aria-current={pathname === sectionPath ? 'page' : undefined}
-						>
-							<SectionMark {section} size={20} class="-mx-[3px]" />
-							<span class="truncate">{section.name}</span>
-						</a>
-					</li>
-				{/each}
-				<li>
-					<a
-						href="/sections"
-						class={navItem}
-						aria-current={pathname === '/sections' ? 'page' : undefined}
-					>
-						<Layers class="size-3.5 shrink-0" aria-hidden="true" />
-						<span>{t('nav.allSections')}</span>
-					</a>
-				</li>
-			</ul>
-
-			{#if user.role === 'admin'}
-				<a
-					href="/admin/users"
-					class="{navItem} mt-3"
-					aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
-				>
-					<Shield class="size-[15px] shrink-0" aria-hidden="true" />
-					<span>{t('nav.admin')}</span>
-				</a>
-			{/if}
-		</nav>
+		<RailNav {sections} counts={sectionCounts} isAdmin={user.role === 'admin'} />
 
 		<!-- Picks: in the rail above; below 768px an icon link beside the bell (the tab bar is full). -->
 		<a
@@ -247,11 +196,14 @@
 
 		<!-- Account -->
 		<div class="rail-account mt-auto pt-3 max-md:hidden">
-			<Popover.Root bind:open={accountOpen}>
-				<Popover.Trigger
-					class="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-sidebar-accent/70 data-open:bg-sidebar-accent"
-					aria-label={t('nav.accountMenu', { name: user.name })}
-				>
+			<PopoverPanel
+				placement="above"
+				iconOnly
+				triggerLabel={t('nav.accountMenu', { name: user.name })}
+				triggerClass="flex w-full items-center gap-2.5 rounded-lg border-0 p-1.5 text-left transition-colors hover:bg-sidebar-accent/70 data-open:bg-sidebar-accent"
+				panelClass="w-60 p-1.5"
+			>
+				{#snippet trigger()}
 					<MemberAvatar id={user.id} name={user.name} avatarAssetKey={user.avatarAssetKey} />
 					<span class="min-w-0 flex-1 leading-tight">
 						<span class="block truncate text-[13px] font-medium">{user.name}</span>
@@ -260,40 +212,50 @@
 						</span>
 					</span>
 					<ChevronsUpDown class="size-3.5 text-muted-foreground" aria-hidden="true" />
-				</Popover.Trigger>
-				<Popover.Content
-					side="top"
-					align="start"
-					sideOffset={6}
-					class="w-60 gap-1 rounded-xl border border-hairline p-1.5 shadow-lg ring-0"
-				>
-					<a href="/settings" class="{menuItem} no-underline" onclick={() => (accountOpen = false)}>
-						<Settings class="size-4 text-muted-foreground" aria-hidden="true" />
-						{t('nav.settings')}
-					</a>
-					<a
-						href="/settings/api-keys"
-						class="{menuItem} no-underline"
-						onclick={() => (accountOpen = false)}
-					>
-						<KeyRound class="size-4 text-muted-foreground" aria-hidden="true" />
-						{t('nav.apiKeys')}
-					</a>
-					<div class="my-1 h-px bg-hairline"></div>
-					<ThemeForm {theme} />
-					<div class="my-1 h-px bg-hairline"></div>
-					<form method="POST" action="/logout">
-						<button
-							type="submit"
-							class={menuItem}
-							aria-label={t('nav.signOutLabel', { name: user.name })}
-						>
-							<LogOut class="size-4 text-muted-foreground" aria-hidden="true" />
-							{t('nav.signOut')}
-						</button>
-					</form>
-				</Popover.Content>
-			</Popover.Root>
+				{/snippet}
+				{#snippet children({ close })}
+					<div class="glide-list grid gap-px" {@attach glide('.account-item')}>
+						<span class="glide-highlight" data-glide-highlight aria-hidden="true"></span>
+						<a href="/settings" class={menuItem} onclick={close}>
+							<Settings class="size-4 text-muted-foreground" aria-hidden="true" />
+							{t('nav.settings')}
+						</a>
+						<a href="/settings/api-keys" class={menuItem} onclick={close}>
+							<KeyRound class="size-4 text-muted-foreground" aria-hidden="true" />
+							{t('nav.apiKeys')}
+						</a>
+						<ThemeForm {theme} />
+						<form method="POST" action="/logout" onsubmit={() => clearRecentSearches(user.id)}>
+							<button
+								type="submit"
+								class={menuItem}
+								aria-label={t('nav.signOutLabel', { name: user.name })}
+							>
+								<LogOut class="size-4 text-muted-foreground" aria-hidden="true" />
+								{t('nav.signOut')}
+							</button>
+						</form>
+					</div>
+				{/snippet}
+			</PopoverPanel>
 		</div>
 	</div>
 </header>
+
+<style>
+	@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+		@supports (animation-timeline: scroll()) {
+			:global(:root:not([data-effects='reduced'])) .site-header {
+				animation: hairline linear both;
+				animation-timeline: scroll(root);
+				animation-range: 0 24px;
+			}
+		}
+	}
+
+	@keyframes hairline {
+		from {
+			border-color: transparent;
+		}
+	}
+</style>

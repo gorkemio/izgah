@@ -47,7 +47,7 @@ class ToastState {
 	}
 
 	/**
-	 * Holds auto-dismiss while the pointer is over the toast or keyboard focus is inside it.
+	 * Holds auto-dismiss while the pointer is over the stack or keyboard focus is inside it.
 	 * Hover and focus are tracked separately so leaving with the mouse never dismisses a toast that
 	 * still has keyboard focus (WCAG 2.2.1), and vice versa.
 	 */
@@ -60,8 +60,11 @@ class ToastState {
 
 	resume(id: number, reason: ToastHoldReason = 'hover'): void {
 		const holds = this.#holds.get(id);
-		holds?.delete(reason);
-		if (holds && holds.size > 0) {
+		if (!holds) {
+			return;
+		}
+		holds.delete(reason);
+		if (holds.size > 0) {
 			return;
 		}
 		this.#holds.delete(id);

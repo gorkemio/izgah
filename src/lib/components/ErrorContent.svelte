@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
+	import { copyText } from '#lib/client/copy.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { page } from '$app/state';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
@@ -53,13 +54,7 @@
 		if (!id) {
 			return;
 		}
-		let copied = false;
-		try {
-			await navigator.clipboard.writeText(id);
-			copied = true;
-		} catch {
-			copied = false;
-		}
+		const copied = await copyText(id);
 		toggle = !toggle;
 		const text = copied ? t('error.copied') : t('error.copyManually');
 		copyStatus = toggle ? text : `${text}${NBSP}`;

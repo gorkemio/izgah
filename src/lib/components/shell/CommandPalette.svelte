@@ -1,48 +1,90 @@
+<!--
+  ⌘K (docs/designs/izgah-ui-v6.md §7, §17.2): one field over links, sections and actions. It opens and
+  answers at once; only the highlight glides, and never while typing. Empty, it offers the last
+  searches, the sections and the sites the team links to most. From 1024 px a second column shows
+  what the selected row leads to.
+
+  The ranking, the recent searches and the way out of an empty scope follow the behaviour of uibrik's
+  command menu, found via https://21st.dev; no code is taken from it.
+-->
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
 	import { kunyeCase } from '#lib/format/kunye.ts';
+	import { linkTitle } from '#lib/format/title.ts';
 	import { contentTypeLabel } from '#lib/types/feed.ts';
 	import { tick } from 'svelte';
 	import { deserialize } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import Award from '@lucide/svelte/icons/award';
+	import History from '@lucide/svelte/icons/history';
+	import Search from '@lucide/svelte/icons/search';
+	import SiteIcon from '#lib/components/media/SiteIcon.svelte';
+	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
+	import SectionMark from '#lib/components/sections/SectionMark.svelte';
 	import Highlight from '#lib/components/ui/Highlight.svelte';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
+	import {
+		addRecentSearch,
+		clearRecentSearches,
+		readRecentSearches
+	} from '#lib/client/recent-searches.ts';
+	import { SkeletonGate } from '#lib/client/skeleton-gate.svelte.ts';
+	import { originOf } from '#lib/client/theme-reveal.ts';
 	import { getThemeState, type ThemeChoice } from '#lib/client/theme.svelte.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import { highlightTerms } from '#lib/search/highlight.ts';
+	import { rankEntries } from '#lib/search/rank.ts';
+	import type { PopularSite } from '#lib/server/search/popular-sites.ts';
 	import type { SearchShareItem } from '#lib/server/search/service.ts';
-
-	interface SectionItem {
-		id: string;
-		slug: string;
-		name: string;
-	}
+	import type { SectionListItem } from '#lib/server/sections/service.ts';
+	import PalettePreview from './PalettePreview.svelte';
+	import { paletteActions, type PaletteEntry, type PaletteGroup } from './palette-entries.ts';
 
 	type ScopeId = 'all' | 'links' | 'sections' | 'actions';
 
 	interface Props {
 		open?: boolean;
-		sections: SectionItem[];
+		userId: string;
+		sections: SectionListItem[];
+		/** Links per section id. */
+		sectionCounts: Record<string, number>;
 		isAdmin: boolean;
 		onCompose: () => void;
 		onOpenHelp: () => void;
 	}
 
-	let { open = $bindable(false), sections, isAdmin, onCompose, onOpenHelp }: Props = $props();
+	let {
+		open = $bindable(false),
+		userId,
+		sections,
+		sectionCounts,
+		isAdmin,
+		onCompose,
+		onOpenHelp
+	}: Props = $props();
+
+	const MIN_QUERY = 2;
+	const DEBOUNCE_MS = 200;
+	/** Sections listed before anything is typed. */
+	const SECTIONS_SHOWN = 6;
+	/** From this rank on (a word of the name starts with the query) an entry stands above the links. */
+	const STRONG_RANK = 3;
 
 	const themeState = getThemeState();
 
 	let dialogEl = $state<HTMLDialogElement | null>(null);
 	let inputEl = $state<HTMLInputElement | null>(null);
+	let highlightEl = $state<HTMLElement | null>(null);
 	let query = $state('');
 	let scope = $state<ScopeId>('all');
-	let selectedIndex = $state(0);
+	/** The row the member moved to; without one the first row is selected. */
+	let chosenId = $state<string | null>(null);
 
-	let remoteItems = $state<SearchShareItem[]>([]);
-	let remoteTotal = $state(0);
-	let searching = $state(false);
-	let fetchError = $state(false);
+	let found = $state.raw<{ query: string; items: SearchShareItem[]; total: number } | null>(null);
+	let failedQuery = $state<string | null>(null);
+	let recent = $state.raw<string[]>([]);
+	let sites = $state.raw<PopularSite[]>([]);
 
 	const scopeTabs: ReadonlyArray<{ id: ScopeId; label: string }> = [
 		{ id: 'all', label: t('palette.scope.all') },
@@ -53,21 +95,33 @@
 
 	const trimmedQuery = $derived(query.trim());
 	const terms = $derived(highlightTerms(trimmedQuery));
-	const foldedQuery = $derived(foldTurkish(trimmedQuery));
+	const searchesLinks = $derived(
+		(scope === 'all' || scope === 'links') && trimmedQuery.length >= MIN_QUERY
+	);
+	const fetchError = $derived(searchesLinks && failedQuery === trimmedQuery);
+	const searching = $derived(searchesLinks && !fetchError && found?.query !== trimmedQuery);
+	/** The last answer stays in view, dimmed, until the next one is there. */
+	const stale = $derived(searching && (found?.items.length ?? 0) > 0);
+	const gate = new SkeletonGate(() => open && searching && !stale);
 
-	function foldTurkish(text: string): string {
-		return text.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '');
+	function go(path: string): void {
+		closePalette();
+		void goto(path);
 	}
 
-	function matchesFilter(haystack: string): boolean {
-		if (!foldedQuery) {
-			return true;
-		}
-		return foldTurkish(haystack).includes(foldedQuery);
+	/** Leaves for a result or the search page; the words that led there are worth offering again. */
+	function follow(path: string): void {
+		addRecentSearch(userId, trimmedQuery);
+		go(path);
 	}
+
+	const searchPath = (text: string) => `/search?q=${encodeURIComponent(text)}`;
 
 	async function switchTheme(choice: ThemeChoice): Promise<void> {
-		themeState?.apply(choice);
+		// The new theme opens from the row that asked for it; the palette is gone by then.
+		const origin = originOf(activeRow());
+		closePalette();
+		themeState?.apply(choice, origin);
 		const body = new FormData();
 		body.set('theme', choice);
 		body.set('returnTo', `${page.url.pathname}${page.url.search}`);
@@ -88,228 +142,157 @@
 		}
 	}
 
-	interface CommandEntry {
-		id: string;
-		group: 'links' | 'sections' | 'actions' | 'search';
-		title: string;
-		subtitle?: string;
-		shortcut?: string;
-		run: () => void;
-	}
-
-	const filteredSections = $derived.by((): CommandEntry[] => {
-		if (scope !== 'all' && scope !== 'sections') {
-			return [];
-		}
-		const matched = sections.filter((section) => matchesFilter(`${section.name} ${section.slug}`));
-		const visible = trimmedQuery.length > 0 ? matched : matched.slice(0, 6);
-		return visible.map((section) => ({
+	const sectionEntries = $derived(
+		sections.map((section): PaletteEntry => ({
 			id: `section-${section.id}`,
-			group: 'sections',
 			title: section.name,
-			subtitle: t('palette.sectionSubtitle'),
-			run: () => {
+			keywords: section.slug,
+			subject: { kind: 'section', section, count: sectionCounts[section.id] ?? 0 },
+			run: () => go(`/sections/${section.slug}`)
+		}))
+	);
+
+	const actionEntries = $derived(
+		paletteActions({
+			isAdmin,
+			theme: themeState?.value ?? 'system',
+			go,
+			compose: () => {
 				closePalette();
-				void goto(`/sections/${section.slug}`);
-			}
-		}));
-	});
-
-	const filteredActions = $derived.by((): CommandEntry[] => {
-		if (scope !== 'all' && scope !== 'actions') {
-			return [];
-		}
-		const currentTheme = themeState?.value ?? 'system';
-		const candidates: Array<CommandEntry & { keywords: string }> = [
-			{
-				id: 'action-compose',
-				group: 'actions',
-				title: t('palette.action.compose'),
-				subtitle: t('palette.action.composeSub'),
-				shortcut: 'n',
-				keywords: 'yeni baglanti paylas link ekle new share add',
-				run: () => {
-					closePalette();
-					onCompose();
-				}
+				onCompose();
 			},
-			{
-				id: 'action-picks',
-				group: 'actions',
-				title: t('palette.action.picks'),
-				subtitle: t('palette.action.picksSub'),
-				keywords: 'kurator secimleri seckiler secim curator picks featured',
-				run: () => {
-					closePalette();
-					void goto('/picks');
-				}
-			},
-			{
-				id: 'action-settings',
-				group: 'actions',
-				title: t('palette.action.settings'),
-				subtitle: t('palette.action.settingsSub'),
-				keywords:
-					'ayarlar gorunum tema palet vurgu parola hesap dil settings appearance theme language password account',
-				run: () => {
-					closePalette();
-					void goto('/settings');
-				}
-			},
-			{
-				id: 'action-api-keys',
-				group: 'actions',
-				title: t('palette.action.apiKeys'),
-				subtitle: t('palette.action.apiKeysSub'),
-				keywords: 'api anahtar eklenti token key extension',
-				run: () => {
-					closePalette();
-					void goto('/settings/api-keys');
-				}
-			}
-		];
-
-		if (isAdmin) {
-			candidates.push({
-				id: 'action-admin',
-				group: 'actions',
-				title: t('palette.action.admin'),
-				subtitle: t('palette.action.adminSub'),
-				keywords: 'yonetim admin uyeler davetler olcumler denetim members invites metrics audit',
-				run: () => {
-					closePalette();
-					void goto('/admin/users');
-				}
-			});
-		}
-
-		if (currentTheme !== 'dark') {
-			candidates.push({
-				id: 'action-theme-dark',
-				group: 'actions',
-				title: t('palette.action.dark'),
-				subtitle: t('palette.action.darkSub'),
-				keywords: 'koyu karanlik gece tema dark mod night theme mode',
-				run: () => {
-					closePalette();
-					void switchTheme('dark');
-				}
-			});
-		}
-		if (currentTheme !== 'light') {
-			candidates.push({
-				id: 'action-theme-light',
-				group: 'actions',
-				title: t('palette.action.light'),
-				subtitle: t('palette.action.lightSub'),
-				keywords: 'acik gunduz tema light mod day theme mode',
-				run: () => {
-					closePalette();
-					void switchTheme('light');
-				}
-			});
-		}
-		if (currentTheme !== 'system') {
-			candidates.push({
-				id: 'action-theme-system',
-				group: 'actions',
-				title: t('palette.action.system'),
-				subtitle: t('palette.action.systemSub'),
-				keywords: 'sistem otomatik tema mod system auto theme mode',
-				run: () => {
-					closePalette();
-					void switchTheme('system');
-				}
-			});
-		}
-
-		candidates.push({
-			id: 'action-help',
-			group: 'actions',
-			title: t('palette.action.help'),
-			subtitle: t('palette.action.helpSub'),
-			shortcut: '?',
-			keywords: 'klavye kisayol yardim keyboard shortcuts help',
-			run: () => {
+			openHelp: () => {
 				closePalette();
 				onOpenHelp();
+			},
+			switchTheme: (choice) => void switchTheme(choice)
+		})
+	);
+
+	const recentEntries = $derived(
+		recent.map((text): PaletteEntry => ({
+			id: `recent-${text}`,
+			title: text,
+			subtitle: t('palette.recentSub'),
+			subject: { kind: 'command', icon: History },
+			run: () => {
+				query = text;
+				chosenId = null;
+				inputEl?.focus();
 			}
-		});
+		}))
+	);
 
-		return candidates
-			.filter((item) => matchesFilter(`${item.title} ${item.subtitle ?? ''} ${item.keywords}`))
-			.map((item) => ({
-				id: item.id,
-				group: item.group,
-				title: item.title,
-				subtitle: item.subtitle,
-				shortcut: item.shortcut,
-				run: item.run
-			}));
-	});
+	const siteEntries = $derived(
+		sites.map((site): PaletteEntry => ({
+			id: `site-${site.domain}`,
+			title: site.domain,
+			subtitle: t('palette.siteSub'),
+			subject: { kind: 'site', site },
+			run: () => go(searchPath(site.domain))
+		}))
+	);
 
-	const linkEntries = $derived.by((): CommandEntry[] => {
-		if (scope !== 'all' && scope !== 'links') {
-			return [];
-		}
-		return remoteItems.map((item) => {
+	const linkEntries = $derived(
+		(searchesLinks ? (found?.items ?? []) : []).map((item): PaletteEntry => {
 			// The feed's künye order: site · type · sections · author · likes (izgah-ui-v4 §4).
-			const subParts = [
+			const facts = [
 				item.resource.domain,
 				kunyeCase(contentTypeLabel(item.resource.contentType)),
 				...item.sections.map((section) => section.name),
-				item.author.name
+				item.author.name,
+				item.resource.likeCount > 0 ? t('common.likes', { count: item.resource.likeCount }) : ''
 			];
-			if (item.resource.likeCount > 0) {
-				subParts.push(t('common.likes', { count: item.resource.likeCount }));
-			}
 			return {
 				id: `link-${item.resource.id}`,
-				group: 'links',
-				title: item.resource.title || item.resource.domain,
-				subtitle: subParts.filter(Boolean).join(' · '),
-				run: () => {
-					closePalette();
-					void goto(`/resources/${item.resource.id}`);
-				}
+				title: linkTitle(item.resource),
+				subtitle: facts.filter(Boolean).join(' · '),
+				subject: { kind: 'link', item },
+				run: () => follow(`/resources/${item.resource.id}`)
 			};
-		});
-	});
-
-	const searchAllEntry = $derived.by((): CommandEntry | null => {
-		if (trimmedQuery.length < 2 || (scope !== 'all' && scope !== 'links')) {
-			return null;
-		}
-		if (remoteItems.length === 0 && !fetchError) {
-			return null;
-		}
-		const label =
-			remoteTotal > remoteItems.length
-				? t('palette.seeAll', { query: trimmedQuery, count: remoteTotal })
-				: t('palette.fullSearch', { query: trimmedQuery });
-		return {
-			id: 'search-all',
-			group: 'search',
-			title: label,
-			run: () => {
-				const target = `/search?q=${encodeURIComponent(trimmedQuery)}`;
-				closePalette();
-				void goto(target);
-			}
-		};
-	});
-
-	const flatItems = $derived.by((): CommandEntry[] => {
-		const list: CommandEntry[] = [...linkEntries, ...filteredSections, ...filteredActions];
-		if (searchAllEntry) {
-			list.push(searchAllEntry);
-		}
-		return list;
-	});
-
-	const activeOptionId = $derived(
-		flatItems[selectedIndex] ? `cmdk-opt-${flatItems[selectedIndex].id}` : undefined
+		})
 	);
+
+	const names = (entry: PaletteEntry) => ({
+		name: entry.title,
+		also: `${entry.subtitle ?? ''} ${entry.keywords ?? ''}`
+	});
+	const rankedSections = $derived(rankEntries(sectionEntries, trimmedQuery, names));
+	const rankedActions = $derived(rankEntries(actionEntries, trimmedQuery, names));
+
+	const groups = $derived.by((): PaletteGroup[] => {
+		const links: PaletteGroup = {
+			id: 'links',
+			label: t('palette.group.links'),
+			entries: gate.visible ? [] : linkEntries
+		};
+		const sectionGroup: PaletteGroup = {
+			id: 'sections',
+			label: t('palette.group.sections'),
+			entries: scope === 'all' || scope === 'sections' ? rankedSections.map((r) => r.entry) : []
+		};
+		const actionGroup: PaletteGroup = {
+			id: 'actions',
+			label: t('palette.group.actions'),
+			entries: scope === 'all' || scope === 'actions' ? rankedActions.map((r) => r.entry) : []
+		};
+
+		if (!trimmedQuery) {
+			if (scope === 'all') {
+				sectionGroup.entries = sectionGroup.entries.slice(0, SECTIONS_SHOWN);
+			}
+			const start: PaletteGroup[] =
+				scope === 'all'
+					? [
+							{ id: 'recent', label: t('palette.group.recent'), entries: recentEntries },
+							sectionGroup,
+							{ id: 'sites', label: t('palette.group.sites'), entries: siteEntries },
+							actionGroup
+						]
+					: [sectionGroup, actionGroup];
+			return start.filter((group) => group.entries.length > 0);
+		}
+
+		// What the query names outright comes first, so links that arrive later do not push it away.
+		const strong = (ranked: { rank: number }[]) => (ranked[0]?.rank ?? 0) >= STRONG_RANK;
+		const above = [
+			...(strong(rankedSections) ? [sectionGroup] : []),
+			...(strong(rankedActions) ? [actionGroup] : [])
+		];
+		const below = [sectionGroup, actionGroup].filter((group) => !above.includes(group));
+		const all: PaletteGroup = {
+			id: 'search',
+			entries:
+				searchesLinks && !searching && (linkEntries.length > 0 || fetchError)
+					? [
+							{
+								id: 'search-all',
+								title:
+									found && found.total > found.items.length && !fetchError
+										? t('palette.seeAll', { query: trimmedQuery, count: found.total })
+										: t('palette.fullSearch', { query: trimmedQuery }),
+								subject: { kind: 'command', icon: Search },
+								run: () => follow(searchPath(trimmedQuery))
+							}
+						]
+					: []
+		};
+		return [...above, links, ...below, all].filter((group) => group.entries.length > 0);
+	});
+
+	/** What the arrow keys and Enter reach: everything in view but the dimmed links. */
+	const flatItems = $derived(
+		groups.filter((group) => !(stale && group.id === 'links')).flatMap((group) => group.entries)
+	);
+	const selectedIndex = $derived(
+		Math.max(
+			0,
+			flatItems.findIndex((entry) => entry.id === chosenId)
+		)
+	);
+	const selected = $derived(flatItems[selectedIndex]);
+	const optionId = (entry: PaletteEntry) => `cmdk-opt-${entry.id.replace(/\s+/g, '_')}`;
+	const activeOptionId = $derived(selected ? optionId(selected) : undefined);
 
 	const statusAnnouncement = $derived.by(() => {
 		if (!open) {
@@ -327,6 +310,12 @@
 		return t('palette.status.count', { count: flatItems.length });
 	});
 
+	function activeRow(): HTMLElement | null {
+		return activeOptionId
+			? (dialogEl?.querySelector<HTMLElement>(`#${CSS.escape(activeOptionId)}`) ?? null)
+			: null;
+	}
+
 	function closePalette(): void {
 		if (dialogEl?.open) {
 			dialogEl.close();
@@ -342,28 +331,27 @@
 		open = false;
 		query = '';
 		scope = 'all';
-		selectedIndex = 0;
-		remoteItems = [];
-		remoteTotal = 0;
-		searching = false;
-		fetchError = false;
+		chosenId = null;
+		found = null;
+		failedQuery = null;
 	}
 
 	function clearQuery(): void {
 		query = '';
-		scope = 'all';
-		selectedIndex = 0;
-		void tick().then(() => {
-			inputEl?.focus();
-		});
+		setScope('all');
 	}
 
 	function setScope(nextScope: ScopeId): void {
 		scope = nextScope;
-		selectedIndex = 0;
-		void tick().then(() => {
-			inputEl?.focus();
-		});
+		chosenId = null;
+		void tick().then(() => inputEl?.focus());
+	}
+
+	function forgetRecent(): void {
+		clearRecentSearches(userId);
+		recent = [];
+		chosenId = null;
+		inputEl?.focus();
 	}
 
 	function handleKeydown(event: KeyboardEvent): void {
@@ -375,51 +363,26 @@
 			closePalette();
 			return;
 		}
-		if (event.key === 'ArrowDown') {
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			if (flatItems.length === 0) {
 				return;
 			}
 			event.preventDefault();
-			selectedIndex = (selectedIndex + 1) % flatItems.length;
-			scrollActiveIntoView();
+			const step = event.key === 'ArrowDown' ? 1 : -1;
+			chosenId = flatItems[(selectedIndex + step + flatItems.length) % flatItems.length]!.id;
+			void tick().then(() => activeRow()?.scrollIntoView({ block: 'nearest' }));
 			return;
 		}
-		if (event.key === 'ArrowUp') {
-			if (flatItems.length === 0) {
-				return;
-			}
-			event.preventDefault();
-			selectedIndex = (selectedIndex - 1 + flatItems.length) % flatItems.length;
-			scrollActiveIntoView();
-			return;
-		}
-		if (event.key === 'Enter') {
-			// Only intercept Enter when focus is inside the search input or listbox.
-			if (event.target !== inputEl) {
-				return;
-			}
-			const chosen = flatItems[selectedIndex];
-			if (chosen) {
+		// Only intercept Enter while the search field has the focus.
+		if (event.key === 'Enter' && event.target === inputEl) {
+			if (selected) {
 				event.preventDefault();
-				chosen.run();
+				selected.run();
 			} else if (trimmedQuery.length >= 1) {
 				event.preventDefault();
-				const target = `/search?q=${encodeURIComponent(trimmedQuery)}`;
-				closePalette();
-				void goto(target);
+				follow(searchPath(trimmedQuery));
 			}
 		}
-	}
-
-	function scrollActiveIntoView(): void {
-		void tick().then(() => {
-			if (!activeOptionId || !dialogEl) {
-				return;
-			}
-			dialogEl.querySelector<HTMLElement>(`#${CSS.escape(activeOptionId)}`)?.scrollIntoView({
-				block: 'nearest'
-			});
-		});
 	}
 
 	// Sync modal <dialog> state with `open` prop.
@@ -438,77 +401,75 @@
 		}
 	});
 
-	// Keep selectedIndex within bounds whenever results change.
+	// What the empty palette offers is read again every time it opens.
 	$effect(() => {
-		if (flatItems.length === 0) {
-			selectedIndex = 0;
-		} else if (selectedIndex >= flatItems.length) {
-			selectedIndex = 0;
-		}
-	});
-
-	// Debounced (200ms) quick search fetch when query >= 2 chars and links scope is active.
-	$effect(() => {
-		const currentOpen = open;
-		const q = trimmedQuery;
-		const includeLinks = scope === 'all' || scope === 'links';
-
-		if (!currentOpen || !includeLinks || q.length < 2) {
-			remoteItems = [];
-			remoteTotal = 0;
-			searching = false;
-			fetchError = false;
+		if (!open) {
 			return;
 		}
-
-		// Drop the previous query's matches right away: otherwise they stay selectable during the
-		// debounce + request and Enter could open a result that no longer matches the input.
-		remoteItems = [];
-		remoteTotal = 0;
-		searching = true;
-		fetchError = false;
+		recent = readRecentSearches(userId);
 		const controller = new AbortController();
+		void fetch('/api/internal/search/sites', {
+			headers: { Accept: 'application/json' },
+			signal: controller.signal
+		})
+			.then((response) => (response.ok ? response.json() : null))
+			.then((body: { sites?: PopularSite[] } | null) => {
+				if (Array.isArray(body?.sites)) {
+					sites = body.sites;
+				}
+			})
+			// The group is an extra: without an answer it just is not there.
+			.catch(() => {});
+		return () => controller.abort();
+	});
 
+	// The highlight glides to the row the member moves to. When the list itself changes it is there
+	// at once, so typing never sets anything in motion.
+	let lastItems: PaletteEntry[] | null = null;
+	$effect(() => {
+		const el = highlightEl;
+		const items = flatItems;
+		const row = open ? activeRow() : null;
+		if (!el) {
+			return;
+		}
+		el.hidden = !row;
+		if (row) {
+			el.classList.toggle('is-instant', items !== lastItems);
+			el.style.translate = `0 ${row.offsetTop}px`;
+		}
+		lastItems = row ? items : null;
+	});
+
+	// Quick search over the links, a moment after the last keystroke.
+	$effect(() => {
+		if (!open || !searchesLinks) {
+			return;
+		}
+		const text = trimmedQuery;
+		const controller = new AbortController();
 		const timer = window.setTimeout(async () => {
 			try {
-				const response = await fetch(`/api/internal/search/quick?q=${encodeURIComponent(q)}`, {
-					method: 'GET',
+				const response = await fetch(`/api/internal/search/quick?q=${encodeURIComponent(text)}`, {
 					headers: { Accept: 'application/json' },
 					signal: controller.signal
 				});
 				if (!response.ok) {
-					if (!controller.signal.aborted) {
-						fetchError = true;
-						remoteItems = [];
-						remoteTotal = 0;
-						searching = false;
-					}
-					return;
+					throw new Error(`quick search answered ${response.status}`);
 				}
-				const payload = (await response.json()) as {
-					items?: SearchShareItem[];
-					totalCount?: number;
-				};
+				const body = (await response.json()) as { items?: SearchShareItem[]; totalCount?: number };
+				const items = Array.isArray(body.items) ? body.items : [];
 				if (!controller.signal.aborted) {
-					remoteItems = Array.isArray(payload.items) ? payload.items : [];
-					remoteTotal =
-						typeof payload.totalCount === 'number' ? payload.totalCount : remoteItems.length;
-					fetchError = false;
-					searching = false;
+					found = { query: text, items, total: body.totalCount ?? items.length };
+					failedQuery = null;
 				}
-			} catch (err) {
-				if (err instanceof DOMException && err.name === 'AbortError') {
-					return;
-				}
+			} catch {
 				if (!controller.signal.aborted) {
-					fetchError = true;
-					remoteItems = [];
-					remoteTotal = 0;
-					searching = false;
+					found = null;
+					failedQuery = text;
 				}
 			}
-		}, 200);
-
+		}, DEBOUNCE_MS);
 		return () => {
 			window.clearTimeout(timer);
 			controller.abort();
@@ -553,11 +514,43 @@
 			el.removeEventListener('pointerup', onPointerUp);
 		};
 	});
-
-	function indexOfEntry(entryId: string): number {
-		return flatItems.findIndex((entry) => entry.id === entryId);
-	}
 </script>
+
+{#snippet lead(entry: PaletteEntry)}
+	{#if entry.subject.kind === 'link'}
+		{@const { resource } = entry.subject.item}
+		<SiteIcon domain={resource.domain} assetKey={resource.siteIconAssetKey} size={20} />
+	{:else if entry.subject.kind === 'section'}
+		<SectionMark section={entry.subject.section} size={24} />
+	{:else if entry.subject.kind === 'site'}
+		<SiteIcon domain={entry.subject.site.domain} assetKey={entry.subject.site.iconKey} size={20} />
+	{:else}
+		{@const Icon = entry.subject.icon}
+		<Icon class="size-4" aria-hidden="true" />
+	{/if}
+{/snippet}
+
+{#snippet tail(entry: PaletteEntry)}
+	{#if entry.subject.kind === 'link'}
+		{@const { author, resource } = entry.subject.item}
+		{#if resource.isCuratorPick}
+			<Award class="cmdk-pick size-3.5" aria-hidden="true" />
+			<span class="sr-only">{t('picks.badge')}</span>
+		{/if}
+		<MemberAvatar
+			id={author.id}
+			name={author.name}
+			avatarAssetKey={author.avatarAssetKey}
+			class="size-5 text-[9px]"
+		/>
+	{:else if entry.subject.kind === 'section' || entry.subject.kind === 'site'}
+		{@const count = entry.subject.kind === 'site' ? entry.subject.site.count : entry.subject.count}
+		<span class="cmdk-item-count" aria-hidden="true">{count}</span>
+		<span class="sr-only">{t('nav.sectionCount', { count })}</span>
+	{:else if entry.shortcut}
+		<kbd class="kbd" aria-hidden="true">{entry.shortcut}</kbd>
+	{/if}
+{/snippet}
 
 <dialog
 	bind:this={dialogEl}
@@ -568,14 +561,16 @@
 	onclose={handleDialogClose}
 >
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="cmdk-shell" onkeydown={handleKeydown}>
+	<div class="cmdk-shell glass" onkeydown={handleKeydown}>
 		<div class="cmdk-input-row">
+			<Search class="size-[18px] flex-none text-muted-foreground" aria-hidden="true" />
 			<input
 				bind:this={inputEl}
 				class="field-bare cmdk-input"
 				autocorrect="off"
 				type="search"
 				bind:value={query}
+				oninput={() => (chosenId = null)}
 				role="combobox"
 				aria-label={t('palette.inputLabel')}
 				aria-autocomplete="list"
@@ -590,7 +585,7 @@
 			{#if query.length > 0}
 				<button
 					type="button"
-					class="cmdk-clear-btn"
+					class="cmdk-text-btn"
 					onclick={clearQuery}
 					aria-label={t('palette.clear')}
 				>
@@ -626,191 +621,108 @@
 			{statusAnnouncement}
 		</div>
 
-		<div id="cmdk-listbox" class="cmdk-body" role="listbox" aria-label={t('palette.results')}>
-			{#if searching && (scope === 'all' || scope === 'links')}
-				<div class="cmdk-group">
-					<div class="cmdk-group-label">{t('palette.group.links')}</div>
-					<div class="cmdk-skeleton-list" aria-hidden="true">
-						<div class="cmdk-skeleton-row">
-							<Skeleton class="size-7 shrink-0 rounded-md" />
-							<div class="cmdk-skeleton-text">
-								<Skeleton class="h-3.5 w-[76%]" />
-								<Skeleton class="h-2.5 w-[48%]" />
+		<div class="cmdk-main">
+			<div class="cmdk-body">
+				{#if gate.visible}
+					<div class="cmdk-skeleton" aria-hidden="true">
+						{#each ['76%', '58%', '66%'] as width (width)}
+							<div class="cmdk-skeleton-row">
+								<Skeleton class="size-6 shrink-0 rounded-md" />
+								<div class="cmdk-skeleton-text" style:inline-size={width}>
+									<Skeleton class="h-3" />
+									<Skeleton class="h-2.5 w-2/3" />
+								</div>
 							</div>
-						</div>
-						<div class="cmdk-skeleton-row">
-							<Skeleton class="size-7 shrink-0 rounded-md" />
-							<div class="cmdk-skeleton-text">
-								<Skeleton class="h-3.5 w-[64%]" />
-								<Skeleton class="h-2.5 w-[40%]" />
-							</div>
-						</div>
+						{/each}
 					</div>
-				</div>
-			{:else if fetchError && (scope === 'all' || scope === 'links')}
-				<div class="cmdk-error" role="status">
-					<span>{t('palette.linkSearchFailed')}</span>
-					{#if trimmedQuery.length > 0}
-						<a
-							href="/search?q={encodeURIComponent(trimmedQuery)}"
-							class="cmdk-inline-link"
-							onclick={closePalette}
-						>
+				{:else if fetchError}
+					<div class="cmdk-error" role="status">
+						<span>{t('palette.linkSearchFailed')}</span>
+						<a href={searchPath(trimmedQuery)} class="cmdk-inline-link" onclick={closePalette}>
 							{t('palette.openFullSearch')}
 						</a>
-					{/if}
-				</div>
-			{/if}
-
-			{#if linkEntries.length > 0}
-				<div class="cmdk-group">
-					<div class="cmdk-group-label">{t('palette.group.links')}</div>
-					{#each linkEntries as entry (entry.id)}
-						{@const idx = indexOfEntry(entry.id)}
-						<button
-							id="cmdk-opt-{entry.id}"
-							type="button"
-							role="option"
-							aria-selected={idx === selectedIndex}
-							class="cmdk-item"
-							class:is-selected={idx === selectedIndex}
-							onmouseenter={() => {
-								selectedIndex = idx;
-							}}
-							onclick={entry.run}
-						>
-							<span class="cmdk-item-main">
-								<span class="cmdk-item-title">
-									<Highlight text={entry.title} {terms} />
-								</span>
-								{#if entry.subtitle}
-									<span class="cmdk-item-sub">
-										<Highlight text={entry.subtitle} {terms} />
-									</span>
-								{/if}
-							</span>
-							{#if idx === selectedIndex}
-								<kbd class="kbd" aria-hidden="true">↵</kbd>
-							{/if}
-						</button>
-					{/each}
-				</div>
-			{/if}
-
-			{#if filteredSections.length > 0}
-				<div class="cmdk-group">
-					<div class="cmdk-group-label">{t('palette.group.sections')}</div>
-					{#each filteredSections as entry (entry.id)}
-						{@const idx = indexOfEntry(entry.id)}
-						<button
-							id="cmdk-opt-{entry.id}"
-							type="button"
-							role="option"
-							aria-selected={idx === selectedIndex}
-							class="cmdk-item"
-							class:is-selected={idx === selectedIndex}
-							onmouseenter={() => {
-								selectedIndex = idx;
-							}}
-							onclick={entry.run}
-						>
-							<span class="cmdk-item-main">
-								<span class="cmdk-item-title">
-									<Highlight text={entry.title} {terms} />
-								</span>
-							</span>
-							{#if idx === selectedIndex}
-								<kbd class="kbd" aria-hidden="true">↵</kbd>
-							{/if}
-						</button>
-					{/each}
-				</div>
-			{/if}
-
-			{#if filteredActions.length > 0}
-				<div class="cmdk-group">
-					<div class="cmdk-group-label">{t('palette.group.actions')}</div>
-					{#each filteredActions as entry (entry.id)}
-						{@const idx = indexOfEntry(entry.id)}
-						<button
-							id="cmdk-opt-{entry.id}"
-							type="button"
-							role="option"
-							aria-selected={idx === selectedIndex}
-							class="cmdk-item"
-							class:is-selected={idx === selectedIndex}
-							onmouseenter={() => {
-								selectedIndex = idx;
-							}}
-							onclick={entry.run}
-						>
-							<span class="cmdk-item-main">
-								<span class="cmdk-item-title">
-									<Highlight text={entry.title} {terms} />
-								</span>
-								{#if entry.subtitle}
-									<span class="cmdk-item-sub">{entry.subtitle}</span>
-								{/if}
-							</span>
-							{#if entry.shortcut}
-								<kbd class="kbd" aria-hidden="true">{entry.shortcut}</kbd>
-							{/if}
-						</button>
-					{/each}
-				</div>
-			{/if}
-
-			{#if searchAllEntry}
-				{@const idx = indexOfEntry(searchAllEntry.id)}
-				<div class="cmdk-group cmdk-group-tail">
-					<button
-						id="cmdk-opt-{searchAllEntry.id}"
-						type="button"
-						role="option"
-						aria-selected={idx === selectedIndex}
-						class="cmdk-item"
-						class:is-selected={idx === selectedIndex}
-						onmouseenter={() => {
-							selectedIndex = idx;
-						}}
-						onclick={searchAllEntry.run}
-					>
-						<span class="cmdk-item-main">
-							<span class="cmdk-item-title">{searchAllEntry.title}</span>
-						</span>
-						<kbd class="kbd" aria-hidden="true">↵</kbd>
-					</button>
-				</div>
-			{/if}
-
-			{#if !searching && flatItems.length === 0}
-				<div class="cmdk-empty">
-					<p class="cmdk-empty-title">
-						{#if trimmedQuery.length > 0}
-							{t('palette.noMatch', { query: trimmedQuery })}
-						{:else if scope === 'links'}
-							{t('palette.minChars')}
-						{:else}
-							{t('palette.nothing')}
-						{/if}
-					</p>
-					<div class="cmdk-empty-actions">
-						{#if trimmedQuery.length > 0 || scope !== 'all'}
-							<button type="button" class="btn btn-subtle btn-sm" onclick={clearQuery}>
-								{t('palette.clear')}
-							</button>
-						{/if}
-						{#if trimmedQuery.length > 0}
-							<a
-								href="/search?q={encodeURIComponent(trimmedQuery)}"
-								class="btn btn-outline btn-sm"
-								onclick={closePalette}
-							>
-								{t('palette.goFullSearch')}
-							</a>
-						{/if}
 					</div>
+				{/if}
+
+				<div id="cmdk-listbox" class="cmdk-list" role="listbox" aria-label={t('palette.results')}>
+					<div bind:this={highlightEl} class="cmdk-highlight" role="presentation" hidden></div>
+					{#each groups as group (group.id)}
+						<div
+							class="cmdk-group"
+							class:is-tail={group.id === 'search'}
+							class:is-stale={stale && group.id === 'links'}
+							role="group"
+							aria-labelledby={group.label ? `cmdk-group-${group.id}` : undefined}
+							aria-label={group.label ? undefined : t('palette.openFullSearch')}
+						>
+							{#if group.label}
+								<div id="cmdk-group-{group.id}" class="cmdk-group-label" role="presentation">
+									{group.label}
+								</div>
+							{/if}
+							{#each group.entries as entry (entry.id)}
+								<button
+									id={optionId(entry)}
+									type="button"
+									role="option"
+									tabindex="-1"
+									aria-selected={entry === selected}
+									class="cmdk-item"
+									class:is-selected={entry === selected}
+									onpointermove={() => (chosenId = entry.id)}
+									onclick={entry.run}
+								>
+									<span class="cmdk-item-lead">{@render lead(entry)}</span>
+									<span class="cmdk-item-main">
+										<span class="cmdk-item-title"><Highlight text={entry.title} {terms} /></span>
+										{#if entry.subject.kind === 'link' && entry.subtitle}
+											<span class="cmdk-item-sub"><Highlight text={entry.subtitle} {terms} /></span>
+										{/if}
+									</span>
+									<span class="cmdk-item-tail">{@render tail(entry)}</span>
+								</button>
+							{/each}
+						</div>
+					{/each}
 				</div>
+
+				{#if !searching && !gate.visible && flatItems.length === 0}
+					<div class="cmdk-empty">
+						<p class="cmdk-empty-title">
+							{#if trimmedQuery.length > 0 && !(scope === 'links' && trimmedQuery.length < MIN_QUERY)}
+								{t('palette.noMatch', { query: trimmedQuery })}
+							{:else if scope === 'links'}
+								{t('palette.minChars')}
+							{:else}
+								{t('palette.nothing')}
+							{/if}
+						</p>
+						<div class="cmdk-empty-actions">
+							{#if trimmedQuery.length > 0 && scope !== 'all'}
+								<button type="button" class="btn btn-subtle btn-sm" onclick={() => setScope('all')}>
+									{t('palette.searchEverything')}
+								</button>
+							{:else if trimmedQuery.length > 0 || scope !== 'all'}
+								<button type="button" class="btn btn-subtle btn-sm" onclick={clearQuery}>
+									{t('palette.clear')}
+								</button>
+							{/if}
+							{#if trimmedQuery.length > 0}
+								<a
+									href={searchPath(trimmedQuery)}
+									class="btn btn-outline btn-sm"
+									onclick={closePalette}
+								>
+									{t('palette.goFullSearch')}
+								</a>
+							{/if}
+						</div>
+					</div>
+				{/if}
+			</div>
+
+			{#if selected}
+				<div class="cmdk-preview"><PalettePreview entry={selected} /></div>
 			{/if}
 		</div>
 
@@ -821,9 +733,14 @@
 					{t('palette.hint.navigate')}
 				</span>
 				<span class="cmdk-hint"><kbd class="kbd">↵</kbd> {t('palette.hint.open')}</span>
-				<span class="cmdk-hint"><kbd class="kbd">Esc</kbd> {t('palette.hint.close')}</span>
 			</div>
-			<span class="cmdk-count">{t('palette.resultCount', { count: flatItems.length })}</span>
+			{#if trimmedQuery.length === 0 && recent.length > 0 && scope === 'all'}
+				<button type="button" class="cmdk-text-btn" onclick={forgetRecent}>
+					{t('palette.clearRecent')}
+				</button>
+			{:else}
+				<span class="cmdk-count">{t('palette.resultCount', { count: flatItems.length })}</span>
+			{/if}
 		</div>
 	</div>
 </dialog>
@@ -831,6 +748,7 @@
 <style>
 	/* Do NOT set display unconditionally on <dialog>; scope layout inside [open] (modern-web-guidance). */
 	dialog.cmdk-dialog {
+		--row: 44px;
 		max-inline-size: 37.5rem;
 		inline-size: calc(100% - 2 * var(--gutter));
 		max-block-size: min(76dvh, 36rem);
@@ -838,6 +756,7 @@
 		margin-inline: auto;
 		padding: 0;
 		overflow: hidden;
+		background: transparent;
 	}
 
 	dialog.cmdk-dialog[open] {
@@ -845,7 +764,10 @@
 		flex-direction: column;
 	}
 
+	/* Denser than the bars: this glass lies over a dimmed page and carries a list to read. */
 	.cmdk-shell {
+		--glass: color-mix(in oklab, var(--popover) 88%, transparent);
+		--cmdk-ground: color-mix(in oklab, var(--foreground) 7%, transparent);
 		display: flex;
 		flex-direction: column;
 		min-block-size: 0;
@@ -854,10 +776,10 @@
 
 	.cmdk-input-row {
 		display: flex;
+		flex: none;
 		align-items: center;
-		gap: var(--space-2);
-		padding: 12px var(--space-4);
-		border-block-end: 1px solid var(--border);
+		gap: 10px;
+		padding: 13px var(--space-4) 11px;
 	}
 
 	.cmdk-input {
@@ -884,38 +806,38 @@
 		appearance: none;
 	}
 
-	.cmdk-clear-btn,
+	.cmdk-text-btn,
 	.cmdk-esc-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		flex: none;
-		padding: 2px;
+		padding: 2px 6px;
 		background: transparent;
 		border: 0;
-		border-radius: 4px;
+		border-radius: 6px;
+		font: var(--type-hint);
+		font-size: 0.75rem;
 		color: var(--muted-foreground);
 		cursor: pointer;
 	}
 
-	.cmdk-clear-btn {
-		font: var(--type-hint);
-		text-decoration: underline;
-		text-decoration-color: var(--input);
-		text-underline-offset: 0.2em;
+	.cmdk-text-btn:hover {
+		color: var(--foreground);
+		background: var(--cmdk-ground);
 	}
 
-	.cmdk-clear-btn:hover {
-		color: var(--foreground);
-		background: var(--muted);
+	.cmdk-esc-btn {
+		padding: 2px;
 	}
 
 	.cmdk-scopes {
 		display: flex;
+		flex: none;
 		align-items: center;
-		gap: 6px;
-		padding: var(--space-2) var(--space-4);
-		border-block-end: 1px solid var(--border);
+		gap: 4px;
+		padding: 0 var(--space-3) 10px;
+		border-block-end: 1px solid var(--hairline);
 		overflow-x: auto;
 	}
 
@@ -929,13 +851,9 @@
 		font-size: 0.78125rem;
 		color: var(--muted-foreground);
 		background: transparent;
-		border: 1px solid transparent;
+		border: 0;
 		white-space: nowrap;
 		cursor: pointer;
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease);
 	}
 
 	.cmdk-scope:hover:not(.is-active) {
@@ -943,36 +861,68 @@
 	}
 
 	.cmdk-scope.is-active {
-		color: var(--foreground);
 		font-weight: 600;
-		text-decoration: underline;
-		text-underline-offset: 0.3em;
+		color: var(--foreground);
+		background: var(--cmdk-ground);
+	}
+
+	.cmdk-main {
+		display: flex;
+		flex: 1 1 auto;
+		min-block-size: 0;
 	}
 
 	.cmdk-body {
-		flex: 1 1 auto;
-		overflow-y: auto;
+		flex: 1 1 0;
+		min-inline-size: 0;
 		padding: var(--space-2);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scroll-padding-block: var(--space-2);
+	}
+
+	.cmdk-list {
+		position: relative;
+		isolation: isolate;
 		display: grid;
-		align-content: start;
 		gap: var(--space-2);
+	}
+
+	/* Every row is as high as the highlight, so it only ever moves. */
+	.cmdk-highlight {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: -1;
+		block-size: var(--row);
+		background: var(--cmdk-ground);
+		border-radius: 9px;
+		pointer-events: none;
+		transition: translate 140ms var(--ease);
+	}
+
+	.cmdk-highlight:global(.is-instant) {
+		transition: none;
 	}
 
 	.cmdk-group {
 		display: grid;
-		gap: 2px;
+		min-inline-size: 0;
 	}
 
-	.cmdk-group-tail {
+	.cmdk-group.is-tail {
 		padding-block-start: var(--space-2);
-		border-block-start: 1px solid var(--border);
+		border-block-start: 1px solid var(--hairline);
+	}
+
+	.cmdk-group.is-stale {
+		opacity: 0.5;
 	}
 
 	.cmdk-group-label {
-		padding: 6px 10px 3px;
+		padding: 6px 10px 4px;
 		font: var(--type-ui);
-		font-size: 0.75rem;
-		font-weight: 600;
+		font-size: 0.71875rem;
+		font-weight: 500;
 		color: var(--muted-foreground);
 	}
 
@@ -981,21 +931,23 @@
 		align-items: center;
 		gap: 10px;
 		inline-size: 100%;
-		padding: var(--space-2) 10px;
-		border: 1px solid transparent;
-		border-radius: 6px;
+		min-inline-size: 0;
+		block-size: var(--row);
+		padding: 0 10px;
+		border: 0;
+		border-radius: 9px;
 		background: transparent;
 		color: var(--foreground);
 		text-align: start;
 		cursor: pointer;
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease);
 	}
 
-	.cmdk-item.is-selected {
-		background: var(--muted);
-		border-color: var(--border);
+	.cmdk-item-lead {
+		display: grid;
+		flex: none;
+		place-items: center;
+		inline-size: 24px;
+		color: var(--muted-foreground);
 	}
 
 	.cmdk-item-main {
@@ -1023,23 +975,55 @@
 		text-overflow: ellipsis;
 	}
 
-	.cmdk-skeleton-list {
-		display: grid;
-		gap: var(--space-1);
-		padding: var(--space-1) var(--space-2);
+	.cmdk-item-tail {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.cmdk-item-tail :global(.cmdk-pick) {
+		color: var(--primary);
+	}
+
+	.cmdk-item-count {
+		font-size: 0.75rem;
+		font-variant-numeric: tabular-nums;
+		color: var(--muted-foreground);
+	}
+
+	.cmdk-preview {
+		display: none;
+	}
+
+	/* Room for the preview: the palette keeps one height, so it stays still while the rows change. */
+	@media (min-width: 1024px) {
+		dialog.cmdk-dialog {
+			max-inline-size: 56rem;
+		}
+
+		.cmdk-shell {
+			block-size: min(76dvh, 34rem);
+		}
+
+		.cmdk-preview {
+			display: grid;
+			flex: 0 0 20rem;
+			min-block-size: 0;
+		}
 	}
 
 	.cmdk-skeleton-row {
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 6px 2px;
+		block-size: var(--row);
+		padding: 0 10px;
 	}
 
 	.cmdk-skeleton-text {
-		flex: 1 1 auto;
 		display: grid;
-		gap: 4px;
+		gap: 6px;
 	}
 
 	.cmdk-error {
@@ -1047,9 +1031,9 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		margin: var(--space-1) var(--space-2);
+		margin: 0 0 var(--space-2);
 		padding: var(--space-2) var(--space-3);
-		border-radius: 6px;
+		border-radius: 8px;
 		background: color-mix(in oklab, var(--destructive) 10%, transparent);
 		border: 1px solid color-mix(in oklab, var(--destructive) 40%, transparent);
 		color: var(--destructive);
@@ -1085,11 +1069,13 @@
 
 	.cmdk-foot {
 		display: flex;
+		flex: none;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
-		padding: 9px var(--space-4);
-		border-block-start: 1px solid var(--border);
+		min-block-size: 40px;
+		padding: 6px var(--space-4);
+		border-block-start: 1px solid var(--hairline);
 		font: var(--type-meta);
 		color: var(--muted-foreground);
 	}
@@ -1098,7 +1084,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		flex-wrap: wrap;
 	}
 
 	.cmdk-hint {
@@ -1108,9 +1093,25 @@
 	}
 
 	.cmdk-count {
-		font: var(--type-meta);
-		color: var(--muted-foreground);
 		white-space: nowrap;
+	}
+
+	@media (pointer: coarse) {
+		dialog.cmdk-dialog {
+			--row: 48px;
+		}
+
+		.cmdk-scope {
+			min-block-size: 36px;
+		}
+
+		.cmdk-hints {
+			display: none;
+		}
+
+		.cmdk-foot {
+			justify-content: end;
+		}
 	}
 
 	@media (forced-colors: active) {
@@ -1119,11 +1120,10 @@
 			forced-color-adjust: none;
 			background: Highlight;
 			color: HighlightText;
-			border-color: Highlight;
 		}
 
-		.cmdk-item.is-selected .cmdk-item-title,
-		.cmdk-item.is-selected .cmdk-item-sub {
+		.cmdk-item.is-selected
+			:is(.cmdk-item-title, .cmdk-item-sub, .cmdk-item-lead, .cmdk-item-count) {
 			color: HighlightText;
 		}
 	}

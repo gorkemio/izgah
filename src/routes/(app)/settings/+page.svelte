@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { watchFieldValidity } from '#lib/client/field-validity.ts';
+	import { clearRecentSearches } from '#lib/client/recent-searches.ts';
 	import { getLocale, LOCALE_NATIVE_NAMES, LOCALES, t } from '#lib/i18n/index.ts';
 	import { instanceName, pageTitle, sourceUrl } from '#lib/instance.ts';
 	import { enhance } from '$app/forms';
@@ -371,7 +372,7 @@
 							<span>{t('settings.adminPanel')}</span>
 						</a>
 					{/if}
-					<form method="POST" action="/logout">
+					<form method="POST" action="/logout" onsubmit={() => clearRecentSearches(data.user.id)}>
 						<button type="submit" class="btn btn-danger-soft">
 							<span>{t('settings.signOut')}</span>
 						</button>

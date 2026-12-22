@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { copyText } from '#lib/client/copy.ts';
 	import { watchFieldValidity } from '#lib/client/field-validity.ts';
 	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import KeyRound from '@lucide/svelte/icons/key-round';
@@ -75,12 +76,8 @@
 		}
 		copyToggle = !copyToggle;
 
-		try {
-			await navigator.clipboard.writeText(text);
-			copyStatusText = copyToggle ? t('apiKeys.copied') : `${t('apiKeys.copied')}\u00A0`;
-		} catch {
-			copyStatusText = copyToggle ? t('apiKeys.copyFailed') : `${t('apiKeys.copyFailed')}\u00A0`;
-		}
+		const said = (await copyText(text)) ? t('apiKeys.copied') : t('apiKeys.copyFailed');
+		copyStatusText = copyToggle ? said : `${said}\u00A0`;
 
 		copyTipVisible = true;
 		copyTimer = window.setTimeout(() => {

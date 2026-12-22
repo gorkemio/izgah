@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte';
+import { revealTheme, type RevealOrigin } from '#lib/client/theme-reveal.ts';
 import {
 	colorSchemeFor,
 	DEFAULT_PALETTE,
@@ -9,6 +10,13 @@ import {
 export type ThemeChoice = ThemePreference;
 
 const CONTEXT_KEY = Symbol('izgah.theme-state');
+
+function schemeOf(choice: ThemeChoice): 'light' | 'dark' {
+	if (choice !== 'system') {
+		return choice;
+	}
+	return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 /**
  * The current mode and palette, shared by every appearance picker on the page (account menu and
@@ -23,12 +31,16 @@ export class ThemeState {
 		this.palette = { ...palette };
 	}
 
-	apply(choice: ThemeChoice): void {
+	/** Applies a mode; when it changes what is on the screen, it opens as a circle from `origin`. */
+	apply(choice: ThemeChoice, origin?: RevealOrigin): void {
+		const looksTheSame = schemeOf(this.value) === schemeOf(choice);
 		this.value = choice;
-		document.documentElement.dataset.theme = choice;
-		document
-			.querySelector('meta[name="color-scheme"]')
-			?.setAttribute('content', colorSchemeFor(choice));
+		revealTheme(looksTheSame ? undefined : origin, () => {
+			document.documentElement.dataset.theme = choice;
+			document
+				.querySelector('meta[name="color-scheme"]')
+				?.setAttribute('content', colorSchemeFor(choice));
+		});
 	}
 
 	applyPalette(palette: Palette): void {

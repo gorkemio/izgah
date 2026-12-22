@@ -284,6 +284,14 @@
 		}
 	}
 
+	/* A theme change (client/theme-reveal.ts): the old picture lies still and the new one opens over
+	   it as a circle, drawn by the script. */
+	:root[data-vt-theme]::view-transition-old(root),
+	:root[data-vt-theme]::view-transition-new(root) {
+		animation: none;
+		mix-blend-mode: normal;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		*,
 		*::before,
