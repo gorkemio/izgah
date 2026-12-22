@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { toneOf } from '../../src/lib/cini';
 import { createImeTracker, isImeSafeSubmitShortcut } from '../../src/lib/dom-a11y';
 import {
 	loadSettings,
@@ -188,6 +189,11 @@ describe('options UI (CUJ 1) and accessibility primitives', () => {
 		expect(userSummary.textContent).toContain('Ada Demir');
 		expect(userSummary.textContent).toContain('ada@izgah.example.com');
 		expect(userSummary.textContent).toContain('Üye');
+		// The card takes the member's colour and initials.
+		const card = document.getElementById('options-status-card') as HTMLElement;
+		expect(card.dataset.state).toBe('success');
+		expect(card.style.getPropertyValue('--tint')).toBe(`var(--tone-${toneOf('u_member')})`);
+		expect(document.getElementById('options-avatar')!.textContent).toBe('AD');
 		expect(await loadSettings()).toBeNull();
 	});
 

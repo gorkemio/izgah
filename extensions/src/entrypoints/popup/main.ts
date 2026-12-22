@@ -31,6 +31,8 @@ import {
 	type SectionItem
 } from '../../lib/types';
 import { validateShareableUrl } from '../../lib/url';
+import { displayHost, paintLink, sectionMark, type PageIcon } from '../../lib/cini';
+import { readPageIcon } from '../../lib/page-icon';
 import { localizeDocument, msg, uiLanguage } from '../../lib/i18n';
 
 export interface InitPopupPageDeps {
@@ -80,15 +82,6 @@ function queryRequiredElement<T extends Element>(root: Document, selector: strin
 	return el;
 }
 
-/** The host as the feed's künye line shows it: no scheme, no leading "www.". */
-function displayHost(raw: string): string {
-	try {
-		return new URL(raw).hostname.replace(/^www\./, '');
-	} catch {
-		return '';
-	}
-}
-
 function formatShareDate(iso: string): string {
 	try {
 		// Dates follow the language of the loaded messages, not the browser's, so an English popup
@@ -112,6 +105,7 @@ function isPendingShareContext(value: unknown): value is PendingShareContext {
 		typeof record.url === 'string' &&
 		(record.title === null || typeof record.title === 'string') &&
 		(record.source === 'page' || record.source === 'link') &&
+		(record.iconUrl === undefined || typeof record.iconUrl === 'string') &&
 		typeof record.createdAt === 'number'
 	);
 }
@@ -191,6 +185,7 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 	const titlePreviewEl = queryRequiredElement<HTMLElement>(doc, '#share-title-preview');
 	const titleTextEl = queryRequiredElement<HTMLElement>(doc, '#share-title-text');
 	const titleDomainEl = queryRequiredElement<HTMLElement>(doc, '#share-title-domain');
+	const titleTypeEl = queryRequiredElement<HTMLElement>(doc, '#share-title-type');
 	const linkCheckRegion = queryRequiredElement<HTMLElement>(doc, '#link-check-region');
 	const linkCheckLoading = queryRequiredElement<HTMLElement>(doc, '#link-check-loading');
 	const duplicateBanner = queryRequiredElement<HTMLElement>(doc, '#duplicate-banner');
@@ -253,6 +248,7 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 	let currentSource: 'page' | 'link' | null = null;
 	let initialCapturedUrl = '';
 	let activeTabTitle: string | null = null;
+	let pageIcon: PageIcon | null = null;
 	let lastCheckResult: LinkCheckResponse | null = null;
 	let currentUser: CachedUserProfile | null = null;
 	let sections: SectionItem[] = [];
@@ -322,6 +318,10 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 		}
 		titleTextEl.textContent = resolvedTitle;
 		titleDomainEl.textContent = displayHost(urlInput.value);
+		const type = (contentTypeSelect.value || lastCheckResult?.suggestedContentType) as
+			ContentType | undefined;
+		titleTypeEl.textContent = type ? contentTypeLabel(type) : '';
+		paintLink(titlePreviewEl, urlInput.value, pageIcon);
 		titlePreviewEl.hidden = false;
 	}
 
@@ -405,7 +405,7 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 			label.htmlFor = checkbox.id;
 			label.textContent = section.name;
 
-			row.append(checkbox, label);
+			row.append(checkbox, sectionMark(doc, section), label);
 			sectionsListEl.append(row);
 		}
 	}
@@ -621,11 +621,13 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 	// Determine initial URL, source badge, and read-only title
 	let initialUrlNotice: string | null = null;
 	let initialUrl = '';
+	let iconUrl: string | undefined;
 
 	if (pendingShare) {
 		initialUrl = pendingShare.url;
 		currentSource = pendingShare.source;
 		activeTabTitle = pendingShare.source === 'link' ? null : pendingShare.title;
+		iconUrl = pendingShare.iconUrl;
 	} else if (isStandalone) {
 		initialUrl = '';
 		currentSource = null;
@@ -636,6 +638,7 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 			const tabs = await browser.tabs.query({ active: true, currentWindow: true });
 			const activeTab = tabs[0];
 			initialUrl = activeTab?.url ?? '';
+			iconUrl = activeTab?.favIconUrl;
 			activeTabTitle =
 				typeof activeTab?.title === 'string' && activeTab.title.trim() !== ''
 					? activeTab.title
@@ -650,6 +653,12 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 	urlInput.value = initialUrl;
 	renderSourceBadge(currentSource);
 	renderTitlePreview();
+	void readPageIcon(doc, initialUrl, iconUrl).then((icon) => {
+		if (icon && !disposed) {
+			pageIcon = icon;
+			renderTitlePreview();
+		}
+	});
 	updateNoteCounter();
 
 	const initialUrlValidation = validateShareableUrl(initialUrl);
@@ -715,6 +724,7 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 	};
 
 	const onContentTypeChange = () => {
+		renderTitlePreview();
 		validator.setServerFieldError(contentTypeSelect, '');
 	};
 
@@ -828,6 +838,7 @@ export async function initPopupPage(deps: InitPopupPageDeps = {}): Promise<Popup
 					? msg('publishedToFeed')
 					: msg('addedSilently');
 				successSummaryEl.textContent = `${created.share.canonicalUrl} · ${visibilitySummary}`;
+				paintLink(successPanel, urlInput.value, pageIcon);
 
 				// Reset underlying form state so reopening or starting a new share starts clean
 				form.reset();

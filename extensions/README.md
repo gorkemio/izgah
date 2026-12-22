@@ -55,9 +55,9 @@ Load an unpacked build: Chrome → `chrome://extensions` → Developer mode → 
 ## Store listing: permissions and privacy
 
 - **Single purpose:** save the page or link the user explicitly chose to their own team's Izgah server, after checking whether the team already shared it.
-- **`activeTab`:** read the active tab's URL and title only when the user clicks the toolbar button or presses the shortcut. No background tab access, no browsing history.
+- **`activeTab`:** read the active tab's URL, title and icon only when the user clicks the toolbar button or presses the shortcut. The icon is shown only if the browser hands it over as data (Firefox); it is never requested from the site. No background tab access, no browsing history.
 - **`contextMenus`:** show the "Share to Izgah" item on the page or link the user right-clicked.
-- **`storage`:** `storage.local` (`izgah_settings_v1`) keeps the server address, API key and last verified profile on the device only (`storage.sync` is not used); `storage.session` keeps the right-click context (10 s) and a sections/profile cache (60 s).
+- **`storage`:** `storage.local` (`izgah_settings_v1`) keeps the server address, API key and last verified profile on the device only (`storage.sync` is not used); `storage.session` keeps the right-click context (address, title and such an icon, 10 s) and a sections/profile cache (60 s).
 - **Host access:** the store build requests none. Requests go only to the address the user entered, and only to its `/api/v1/*` endpoints, relying on the server's `Access-Control-Allow-Origin` header. Instance builds request access to that single `/api/v1/*` origin.
 - **Data and code:** no remote code (`script-src 'self'; object-src 'none'`), no analytics or telemetry, nothing sold or shared with third parties (`data_collection_permissions.required: ['none']`).
 

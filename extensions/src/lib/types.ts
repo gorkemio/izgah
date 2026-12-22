@@ -43,6 +43,9 @@ export interface SectionItem {
 	name: string;
 	description: string | null;
 	sortOrder: number;
+	/** The admin's colour (1–8) and icon, or null; servers older than UI v6 send neither. */
+	tone?: number | null;
+	icon?: string | null;
 }
 
 export interface SessionMetaCache {
@@ -56,6 +59,8 @@ export interface PendingShareContext {
 	url: string;
 	title: string | null;
 	source: 'page' | 'link';
+	/** The tab's icon, when the browser gives it as a `data:` address. */
+	iconUrl?: string;
 	createdAt: number;
 }
 

@@ -215,7 +215,9 @@ async function startMockIzgahServer(): Promise<MockServerController> {
 								slug: 'web-standartlari',
 								name: 'Web Standartları',
 								description: 'Modern tarayıcı API kaynakları',
-								sortOrder: 1
+								sortOrder: 1,
+								tone: 4,
+								icon: 'globe'
 							},
 							{
 								id: 'sec-rust',
@@ -536,6 +538,18 @@ test.describe('Izgah Browser Extension E2E (CUJ 1 - CUJ 5)', () => {
 		).length;
 		expect(postCountAfterBlockedSubmit).toBe(postCountBeforeBlockedSubmit);
 
+		// The section's own mark: the icon is drawn from the packaged sprite, on its colour.
+		const mark = page.locator('.checkbox-row:has(#popup-section-sec-web) .section-mark');
+		await expect(mark).toHaveAttribute('data-icon', '');
+		expect(await mark.evaluate((el) => el.style.getPropertyValue('--tone'))).toBe('var(--tone-4)');
+		const drawn = () =>
+			mark.locator('use').evaluateAll((shapes) =>
+				shapes.map((use) => {
+					const { width, height } = (use as SVGUseElement).getBBox();
+					return width + height > 0;
+				})
+			);
+		await expect.poll(drawn).toEqual([true, true]);
 		await page.check('#popup-section-sec-web');
 		await page.fill('#share-note', 'Sessiz referans bağlantısı');
 		await page.click('#popup-submit-btn');
@@ -587,6 +601,14 @@ test.describe('Izgah Browser Extension E2E (CUJ 1 - CUJ 5)', () => {
 		await page.goto(`${popupUrl}?mode=standalone`);
 		await expect(page.locator('#share-source-badge')).toHaveText(m('sourceContextPage'));
 		await expect(page.locator('#share-title-text')).toHaveText('Sessiz Kaynak Rehberi');
+		await expect(page.locator('#share-title-preview .plate')).toHaveText('E');
+		// The tile wall is painted: a real colour, and one of the motifs as its mask.
+		const wall = await page.locator('#share-title-preview .cini').evaluate((el) => ({
+			ground: getComputedStyle(el).backgroundColor,
+			mask: getComputedStyle(el, '::before').maskImage
+		}));
+		expect(wall.ground).toMatch(/^oklch\(0\.(56|38) 0\.\d+ /);
+		expect(wall.mask).toContain('data:image/svg+xml');
 		await expect(page.locator('#duplicate-banner')).toBeVisible();
 		await expect(page.locator('#duplicate-primary-text')).toContainText('İzgah Admin');
 		await expect(page.locator('#duplicate-meta-text')).toContainText(

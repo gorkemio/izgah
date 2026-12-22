@@ -3,8 +3,10 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
+import trMessages from '../../public/_locales/tr/messages.json';
 import { CONTEXT_MENU_SHARE_ID, setupBackground } from '../../src/entrypoints/background';
 import { initPopupPage, type PopupPageController } from '../../src/entrypoints/popup/main';
+import { motifOf, toneOf } from '../../src/lib/cini';
 import {
 	loadSettings,
 	PENDING_SHARE_STORAGE_KEY,
@@ -53,7 +55,7 @@ const SAMPLE_SECTIONS: SectionItem[] = [
 
 type ContextClickListener = (
 	info: { menuItemId: string; linkUrl?: string; pageUrl?: string },
-	tab?: { url?: string; title?: string }
+	tab?: { url?: string; title?: string; favIconUrl?: string }
 ) => void;
 
 function installBrowserSpies() {
@@ -68,7 +70,7 @@ function installBrowserSpies() {
 			}),
 			trigger: (
 				info: { menuItemId: string; linkUrl?: string; pageUrl?: string },
-				tab?: { url?: string; title?: string }
+				tab?: { url?: string; title?: string; favIconUrl?: string }
 			) => {
 				for (const listener of clickListeners) {
 					listener(info, tab);
@@ -78,6 +80,10 @@ function installBrowserSpies() {
 	};
 
 	(browser as unknown as Record<string, unknown>).contextMenus = contextMenusMock;
+	// The background script asks the browser itself for its one text.
+	(browser as unknown as Record<string, unknown>).i18n = {
+		getMessage: (key: keyof typeof trMessages) => trMessages[key].message
+	};
 
 	const openPopupMock = vi.fn(async () => {});
 	(browser.action as unknown as Record<string, unknown>).openPopup = openPopupMock;
@@ -408,7 +414,7 @@ describe('background service worker and popup UI (CUJ 2–5)', () => {
 		expect((document.getElementById('admin-silent-row') as HTMLElement).hidden).toBe(true);
 		expect(
 			(document.getElementById('auto-content-type-option') as HTMLOptionElement).textContent
-		).toBe('Otomatik algıla (Önerilen: Repo)');
+		).toBe('Otomatik algıla (Repo)');
 		expect((document.getElementById('share-title-text') as HTMLElement).textContent).toBe(
 			'Harika Repo'
 		);
@@ -872,6 +878,103 @@ describe('background service worker and popup UI (CUJ 2–5)', () => {
 		expect((document.getElementById('popup-error-banner') as HTMLElement).hidden).toBe(true);
 		expect(
 			(document.getElementById('auto-content-type-option') as HTMLOptionElement).textContent
-		).toBe('Otomatik algıla (Önerilen: Makale)');
+		).toBe('Otomatik algıla (Makale)');
+	});
+
+	it('shows the captured page as a card in its colour, and hands the tab icon over only as data', async () => {
+		await saveSettings({
+			serverOrigin: 'https://izgah.example.com',
+			apiKey: 'izk_valid',
+			cachedUser: MEMBER_USER
+		});
+		await writeSessionMetaCache({
+			serverOrigin: 'https://izgah.example.com',
+			user: MEMBER_USER,
+			sections: SAMPLE_SECTIONS
+		});
+		const fetchMock = vi.fn<typeof fetch>(async () => {
+			return new Response(
+				JSON.stringify({
+					exists: false,
+					canonicalUrl: 'https://github.com/sveltejs/svelte',
+					rawUrl: 'https://github.com/sveltejs/svelte',
+					suggestedContentType: 'repo'
+				}),
+				{ status: 200 }
+			);
+		});
+
+		setupBackground();
+		const share = async (favIconUrl: string) => {
+			spies.contextMenusMock.onClicked.trigger(
+				{ menuItemId: CONTEXT_MENU_SHARE_ID, pageUrl: 'https://github.com/sveltejs/svelte' },
+				{ url: 'https://github.com/sveltejs/svelte', title: 'Svelte', favIconUrl }
+			);
+			return browser.runtime.sendMessage({ type: 'consumePendingShare' });
+		};
+		expect(await share('https://github.com/favicon.ico')).not.toHaveProperty('iconUrl');
+		expect(await share('data:image/png;base64,AA==')).toMatchObject({
+			iconUrl: 'data:image/png;base64,AA=='
+		});
+
+		spies.tabsQuerySpy.mockResolvedValueOnce([
+			{
+				id: 1,
+				url: 'https://github.com/sveltejs/svelte',
+				title: 'Svelte',
+				favIconUrl: 'https://github.com/favicon.ico'
+			}
+		] as never);
+		controller = await initPopupPage({ fetchImpl: fetchMock });
+
+		const card = document.getElementById('share-title-preview') as HTMLElement;
+		expect(card.hidden).toBe(false);
+		expect(card.style.getPropertyValue('--tint')).toBe(`var(--tone-${toneOf('github.com')})`);
+		expect(card.querySelector<HTMLElement>('.cini')!.dataset.motif).toBe(
+			motifOf('github.com/sveltejs')
+		);
+		expect(card.querySelector('.plate')!.textContent).toBe('G');
+		expect(card.querySelector('img')).toBeNull();
+		expect(document.getElementById('share-title-domain')!.textContent).toBe('github.com');
+
+		// The suggested type, then the one the member picks.
+		expect(document.getElementById('share-title-type')!.textContent).toBe('Repo');
+		const type = document.getElementById('share-content-type') as HTMLSelectElement;
+		type.value = 'video';
+		type.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(document.getElementById('share-title-type')!.textContent).toBe('Video');
+	});
+
+	it('marks sections with their colour and icon, and copes with servers and icons it does not know', async () => {
+		await saveSettings({
+			serverOrigin: 'https://izgah.example.com',
+			apiKey: 'izk_valid',
+			cachedUser: MEMBER_USER
+		});
+		await writeSessionMetaCache({
+			serverOrigin: 'https://izgah.example.com',
+			user: MEMBER_USER,
+			sections: [
+				{ ...SAMPLE_SECTIONS[0]!, tone: 6, icon: 'bot' },
+				{ ...SAMPLE_SECTIONS[1]!, tone: null, icon: 'from-a-newer-server' },
+				{ id: 'sec_3', slug: 'eski', name: 'Eski Sunucu', description: null, sortOrder: 3 }
+			]
+		});
+		spies.tabsQuerySpy.mockResolvedValueOnce([] as never);
+		controller = await initPopupPage({ fetchImpl: vi.fn<typeof fetch>() });
+
+		const marks = [...document.querySelectorAll<HTMLElement>('.section-mark')];
+		expect(marks.map((mark) => mark.style.getPropertyValue('--tone'))).toEqual([
+			'var(--tone-6)',
+			`var(--tone-${toneOf('sec_2')})`,
+			`var(--tone-${toneOf('sec_3')})`
+		]);
+		expect(marks.map((mark) => mark.hasAttribute('data-icon'))).toEqual([true, false, false]);
+		expect(marks[0]!.querySelector('use')!.getAttribute('href')).toBe('/section-icons.svg#bot');
+		expect(marks.every((mark) => mark.getAttribute('aria-hidden') === 'true')).toBe(true);
+		// The name stays the checkbox's label.
+		expect(
+			(document.getElementById('popup-section-sec_1') as HTMLInputElement).labels![0]!.textContent
+		).toBe('Yapay Zeka');
 	});
 });

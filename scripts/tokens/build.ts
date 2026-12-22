@@ -199,11 +199,25 @@ function toneDeclarations(tokens: KunyeTokens): string[] {
 	);
 }
 
+/** The app's small and medium shadows and the lit top edge of dark surfaces (izgah-ui-v6.md §4). */
+function elevationDeclarations(
+	tokens: KunyeTokens,
+	scheme: Scheme,
+	name: PaletteName,
+	indent: string
+): string[] {
+	const palette =
+		name === 'default'
+			? v5Palette(tokens, tokens.v5.default, scheme)
+			: v5ContrastPalette(tokens, scheme);
+	return ['shadow-sm', 'shadow-md', 'edge'].map((role) => `${indent}--${role}: ${palette[role]};`);
+}
+
 /** Extension and site: semantic --color-* names switched by prefers-color-scheme / -contrast. */
 export function renderStandalonePalette(
 	tokens: KunyeTokens,
 	purpose: string,
-	{ tones = false } = {}
+	{ tones = false, elevation = false } = {}
 ): string {
 	const semantic = (scheme: Scheme, name: PaletteName, indent: string) => {
 		const roles = standaloneRoles(tokens, scheme, name);
@@ -211,7 +225,8 @@ export function renderStandalonePalette(
 			...declarations('color-', roles, indent).filter(
 				(line) => !line.includes('--color-shadow-lg')
 			),
-			`${indent}--shadow-lg: ${roles['shadow-lg']};`
+			`${indent}--shadow-lg: ${roles['shadow-lg']};`,
+			...(elevation ? elevationDeclarations(tokens, scheme, name, indent) : [])
 		];
 	};
 	const media = (query: string, scheme: Scheme, name: PaletteName) =>
@@ -220,7 +235,7 @@ export function renderStandalonePalette(
 		HEADER(purpose),
 		rule([':root'], semantic('light', 'default', '\t'), ''),
 		'',
-		// The members' tones colour the site's tiles; they are the same in every scheme.
+		// The members' tones colour tiles, sections and members; they are the same in every scheme.
 		...(tones ? [rule([':root'], toneDeclarations(tokens), ''), ''] : []),
 		media('(prefers-color-scheme: dark)', 'dark', 'default'),
 		'',
@@ -237,7 +252,8 @@ export function renderAll(tokens: KunyeTokens): Record<keyof typeof OUTPUTS, str
 		lab: renderLabPalette(tokens),
 		extension: renderStandalonePalette(
 			tokens,
-			'UI v5 palettes for the browser extensions: they follow the system theme and contrast.'
+			'UI v5 palettes for the browser extensions: they follow the system theme and contrast.',
+			{ tones: true, elevation: true }
 		),
 		site: renderStandalonePalette(
 			tokens,

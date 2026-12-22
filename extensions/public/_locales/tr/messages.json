@@ -21,7 +21,7 @@
 		"message": "Otomatik algıla"
 	},
 	"autoDetectSuggested": {
-		"message": "Otomatik algıla (Önerilen: $1)"
+		"message": "Otomatik algıla ($1)"
 	},
 	"checkingLink": {
 		"message": "Bağlantı kontrol ediliyor…"
@@ -229,9 +229,6 @@
 	},
 	"roleMember": {
 		"message": "Üye"
-	},
-	"roleSummary": {
-		"message": "$1 ($2) · Rol: $3"
 	},
 	"save": {
 		"message": "Kaydet"

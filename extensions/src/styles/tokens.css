@@ -1,13 +1,14 @@
 /*
- * UI v5 tokens and primitives for the browser extension (docs/designs/izgah-ui-v5.md §11): the app's
- * field, button and notice styles rewritten in plain CSS, since the extension does not use Tailwind or
- * shadcn-svelte. Colours come from
- * palette.css, generated from tokens/izgah.json like the web app's (`pnpm tokens` at the repo root):
- * the Jade theme and its high contrast palette. The extension runs on its own origin and cannot read
- * the izgah_theme cookie, so it follows prefers-color-scheme and prefers-contrast. Bundles only the
- * Geist latin and latin-ext normal subsets (SIL OFL, fonts/OFL-Geist.txt).
+ * UI v6 tokens and primitives for the browser extension (docs/designs/izgah-ui-v6.md §8, on top of
+ * izgah-ui-v5.md §11): the app's field, button and notice styles rewritten in plain CSS, since the
+ * extension does not use Tailwind or shadcn-svelte. Colours and shadows come from palette.css,
+ * generated from tokens/izgah.json like the web app's (`pnpm tokens` at the repo root). The extension
+ * runs on its own origin and cannot read the izgah_theme cookie, so it follows prefers-color-scheme
+ * and prefers-contrast. Bundles only the Geist latin and latin-ext normal subsets (SIL OFL,
+ * fonts/OFL-Geist.txt).
  */
 @import './palette.css';
+@import './cini.css';
 
 @font-face {
 	font-family: 'Geist Variable';
@@ -53,29 +54,20 @@
 	--space-5: 24px;
 	--space-6: 32px;
 
-	--radius-xs: 4px;
+	--radius-xs: 5px;
 	--radius-sm: 8px;
 	--radius-md: 12px;
-
-	--elevation-sm: 0 1px 2px rgb(0 0 0 / 0.05);
-	--elevation-md:
-		0 0 0 1px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -16px rgb(0 0 0 / 0.16);
+	--radius-lg: 16px;
+	--radius-xl: 20px;
 
 	--dur-fast: 120ms;
-	--dur-base: 160ms;
-	--ease: cubic-bezier(0.2, 0, 0, 1);
+	--dur-base: 180ms;
+	--dur-pane: 240ms;
+	--ease: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-settle: linear(0, 0.42 10%, 0.75 18%, 0.94 26%, 1.015 34%, 1.02 42%, 1.005 55%, 1);
 
 	color-scheme: light dark;
 	accent-color: var(--color-accent);
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--elevation-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-		--elevation-md:
-			0 0 0 1px rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4),
-			0 12px 32px -16px rgb(0 0 0 / 0.7);
-	}
 }
 
 *,
@@ -222,7 +214,7 @@ textarea {
 	background: light-dark(var(--card), color-mix(in oklab, var(--input) 18%, var(--card)));
 	border: 1px solid var(--input);
 	border-radius: var(--radius-sm);
-	box-shadow: var(--elevation-sm);
+	box-shadow: var(--shadow-sm);
 	transition:
 		border-color var(--dur-fast) var(--ease),
 		box-shadow var(--dur-fast) var(--ease);
@@ -315,21 +307,13 @@ select {
 		background-color var(--dur-fast) var(--ease),
 		border-color var(--dur-fast) var(--ease),
 		color var(--dur-fast) var(--ease),
-		opacity var(--dur-fast) var(--ease);
+		opacity var(--dur-fast) var(--ease),
+		scale var(--dur-fast) var(--ease);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.btn {
-		transition:
-			background-color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease),
-			opacity var(--dur-fast) var(--ease),
-			translate 90ms var(--ease);
-	}
-
 	.btn:active:not(:disabled) {
-		translate: 0 1px;
+		scale: 0.97;
 	}
 }
 
@@ -343,7 +327,7 @@ select {
 .btn-primary {
 	background: var(--foreground);
 	color: var(--background);
-	box-shadow: var(--elevation-sm);
+	box-shadow: var(--edge), var(--shadow-sm);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -354,7 +338,7 @@ select {
 	background: var(--card);
 	color: var(--foreground);
 	border-color: var(--hairline);
-	box-shadow: var(--elevation-sm);
+	box-shadow: var(--shadow-sm);
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -481,6 +465,7 @@ select {
 	:root {
 		--dur-fast: 0ms;
 		--dur-base: 0ms;
+		--dur-pane: 0ms;
 	}
 
 	*,
@@ -488,6 +473,7 @@ select {
 	*::after {
 		transition-duration: 0ms !important;
 		animation-duration: 0ms !important;
+		animation-delay: 0ms !important;
 		animation-iteration-count: 1 !important;
 	}
 }

@@ -20,7 +20,8 @@ import {
 	type UserRole
 } from '../../lib/types';
 import { normalizeServerOrigin } from '../../lib/url';
-import { localizeDocument, msg } from '../../lib/i18n';
+import { initials, toneOf } from '../../lib/cini';
+import { localizeDocument, msg, uiLanguage } from '../../lib/i18n';
 
 export interface InitOptionsPageDeps {
 	root?: Document;
@@ -102,6 +103,7 @@ export async function initOptionsPage(
 	const saveBtn = queryRequiredElement<HTMLButtonElement>(doc, '#save-settings-btn');
 	const clearBtn = queryRequiredElement<HTMLButtonElement>(doc, '#clear-settings-btn');
 	const statusCardEl = queryRequiredElement<HTMLElement>(doc, '#options-status-card');
+	const avatarEl = queryRequiredElement<HTMLElement>(doc, '#options-avatar');
 	const statusTextEl = queryRequiredElement<HTMLElement>(doc, '#options-status-text');
 	const userSummaryEl = queryRequiredElement<HTMLElement>(doc, '#options-user-summary');
 	const corsNoteEl = queryRequiredElement<HTMLElement>(doc, '#options-cors-note');
@@ -139,20 +141,18 @@ export async function initOptionsPage(
 		statusText: string,
 		user: CachedUserProfile | null
 	) {
-		statusCardEl.className = `banner banner-${variant} status-card`;
+		statusCardEl.dataset.state = variant;
 		statusTextEl.textContent = statusText;
-		if (user) {
-			userSummaryEl.textContent = msg(
-				'roleSummary',
-				user.name,
-				user.email,
-				formatRoleLabel(user.role)
-			);
-			userSummaryEl.hidden = false;
-		} else {
-			userSummaryEl.textContent = '';
-			userSummaryEl.hidden = true;
-		}
+		statusCardEl.style.setProperty('--tint', user ? `var(--tone-${toneOf(user.id)})` : 'initial');
+		avatarEl.textContent = user ? initials(user.name, msg('localeCode') || uiLanguage()) : '';
+		userSummaryEl.hidden = !user;
+		userSummaryEl.replaceChildren(
+			...(user ? [user.name, user.email, formatRoleLabel(user.role)] : []).flatMap((text) => {
+				const part = doc.createElement('span');
+				part.textContent = text;
+				return [part, ' '];
+			})
+		);
 	}
 
 	function updateOriginDerivedUi() {
