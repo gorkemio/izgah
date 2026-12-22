@@ -21,8 +21,8 @@
 			type="font/woff2"
 			crossorigin
 		/>
-		<link rel="stylesheet" href="./palette.css?v=2026-11-27-4" />
-		<link rel="stylesheet" href="./styles.css?v=2026-11-27-4" />
+		<link rel="stylesheet" href="./palette.css?v=2026-12-22-1" />
+		<link rel="stylesheet" href="./styles.css?v=2026-12-22-1" />
 		<meta property="og:title" content="Izgah — a shared link library for small teams" />
 		<meta
 			property="og:description"
@@ -31,7 +31,7 @@
 		<meta property="og:image" content="https://izgah.com/assets/og.png" />
 		<meta property="og:url" content="https://izgah.com/" />
 		<meta name="twitter:card" content="summary_large_image" />
-		<script src="./site.js?v=2026-11-27-4" defer></script>
+		<script src="./site.js?v=2026-12-22-1" defer></script>
 	</head>
 	<body>
 		<svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -50,6 +50,22 @@
 				/>
 				<path
 					d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"
+				/>
+			</symbol>
+			<symbol id="i-award" viewBox="0 0 24 24">
+				<path
+					d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"
+				/>
+				<circle cx="12" cy="8" r="6" />
+			</symbol>
+			<symbol id="i-chart" viewBox="0 0 24 24">
+				<path d="M5 21v-6" />
+				<path d="M12 21V3" />
+				<path d="M19 21V9" />
+			</symbol>
+			<symbol id="i-heart" viewBox="0 0 24 24">
+				<path
+					d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
 				/>
 			</symbol>
 			<symbol id="i-hash" viewBox="0 0 24 24">
@@ -114,6 +130,7 @@
 				>
 				<nav class="site-nav" aria-label="Site">
 					<ul>
+						<li class="nav-optional"><a href="#story">How it works</a></li>
 						<li class="nav-optional"><a href="#features">Features</a></li>
 						<li class="nav-optional"><a href="#install">Self-host</a></li>
 						<li>
@@ -162,29 +179,115 @@
 						</li>
 					</ul>
 					<figure class="showcase">
+						<div class="wall" aria-hidden="true">
+							<i class="cini" data-motif="petal" style="--tint: var(--tone-1); --step: 0"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-6); --step: 1"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-4); --step: 2"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-2); --step: 3"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-7); --step: 4"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-5); --step: 5"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-3); --step: 6"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-1); --step: 7"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-6); --step: 8"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-4); --step: 9"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-2); --step: 10"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-7); --step: 11"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-4); --step: 3"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-2); --step: 4"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-7); --step: 5"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-5); --step: 6"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-3); --step: 7"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-1); --step: 8"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-6); --step: 9"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-4); --step: 10"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-2); --step: 11"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-7); --step: 12"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-5); --step: 13"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-3); --step: 14"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-7); --step: 6"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-5); --step: 7"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-3); --step: 8"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-1); --step: 9"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-6); --step: 10"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-4); --step: 11"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-2); --step: 12"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-7); --step: 13"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-5); --step: 14"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-3); --step: 15"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-1); --step: 16"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-6); --step: 17"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-3); --step: 9"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-1); --step: 10"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-6); --step: 11"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-4); --step: 12"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-2); --step: 13"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-7); --step: 14"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-5); --step: 15"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-3); --step: 16"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-1); --step: 17"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-6); --step: 18"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-4); --step: 19"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-2); --step: 20"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-6); --step: 12"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-4); --step: 13"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-2); --step: 14"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-7); --step: 15"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-5); --step: 16"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-3); --step: 17"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-1); --step: 18"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-6); --step: 19"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-4); --step: 20"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-2); --step: 21"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-7); --step: 22"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-5); --step: 23"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-2); --step: 15"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-7); --step: 16"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-5); --step: 17"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-3); --step: 18"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-1); --step: 19"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-6); --step: 20"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-4); --step: 21"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-2); --step: 22"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-7); --step: 23"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-5); --step: 24"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-3); --step: 25"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-1); --step: 26"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-5); --step: 18"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-3); --step: 19"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-1); --step: 20"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-6); --step: 21"></i
+							><i class="cini" data-motif="rings" style="--tint: var(--tone-4); --step: 22"></i
+							><i class="cini" data-motif="arch" style="--tint: var(--tone-2); --step: 23"></i
+							><i class="cini" data-motif="petal" style="--tint: var(--tone-7); --step: 24"></i
+							><i class="cini" data-motif="weave" style="--tint: var(--tone-5); --step: 25"></i
+							><i class="cini" data-motif="frame" style="--tint: var(--tone-3); --step: 26"></i
+							><i class="cini" data-motif="star" style="--tint: var(--tone-1); --step: 27"></i
+							><i class="cini" data-motif="kite" style="--tint: var(--tone-6); --step: 28"></i
+							><i class="cini" data-motif="leaf" style="--tint: var(--tone-4); --step: 29"></i>
+						</div>
 						<div class="frame">
 							<picture>
 								<source
 									media="(max-width: 720px) and (prefers-color-scheme: dark)"
-									srcset="./assets/shots/mobile-en-dark.webp?v=4"
+									srcset="./assets/shots/mobile-en-dark.webp?v=5"
 									width="780"
 									height="1688"
 								/>
 								<source
 									media="(max-width: 720px)"
-									srcset="./assets/shots/mobile-en-light.webp?v=4"
+									srcset="./assets/shots/mobile-en-light.webp?v=5"
 									width="780"
 									height="1688"
 								/>
 								<source
 									media="(prefers-color-scheme: dark)"
-									srcset="./assets/shots/feed-en-dark.webp?v=4"
+									srcset="./assets/shots/feed-en-dark.webp?v=5"
 								/>
 								<img
-									src="./assets/shots/feed-en-light.webp?v=4"
+									src="./assets/shots/feed-en-light.webp?v=5"
 									width="2000"
 									height="1250"
-									alt="The Izgah feed: a sidebar with sections, and links shared yesterday, each with the member's avatar and note, a link card with the site, title, description and preview image, section tags, comments and likes."
+									alt="The Izgah home page: curator picks as a deck of covers and the week's links above the feed, today's numbers, popular links and active members beside it, and entries with their covers, notes, sections, comments and likes."
 									fetchpriority="high"
 								/>
 							</picture>
@@ -192,18 +295,105 @@
 						<picture>
 							<source
 								media="(prefers-color-scheme: dark)"
-								srcset="./assets/shots/mobile-en-dark.webp?v=4"
+								srcset="./assets/shots/mobile-en-dark.webp?v=5"
 							/>
 							<img
 								class="phone"
-								src="./assets/shots/mobile-en-light.webp?v=4"
+								src="./assets/shots/mobile-en-light.webp?v=5"
 								width="780"
 								height="1688"
-								alt="The same feed on a phone, with a tab bar at the bottom."
+								alt="The same page on a phone, with a tab bar at the bottom."
 								loading="lazy"
 							/>
 						</picture>
 					</figure>
+				</div>
+			</section>
+
+			<section class="band" id="story" aria-labelledby="story-title">
+				<div class="wrap">
+					<div class="band-head reveal">
+						<p class="kicker">How it works</p>
+						<h2 id="story-title">From a pasted address to a conversation</h2>
+						<p>Three things happen to every link. None of them needs a form with ten fields.</p>
+					</div>
+					<div class="story">
+						<ol class="story-steps">
+							<li class="step">
+								<h3>Someone finds a link</h3>
+								<p>
+									Paste it into the feed, press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> in the
+									browser, or drop in a whole chat message: Izgah finds the address and keeps the
+									rest as the note.
+								</p>
+							</li>
+							<li class="step">
+								<h3>It becomes worth opening</h3>
+								<p>
+									The server reads the title, the cover and the reading time, and the entry takes
+									its colour from the link itself. A link without a picture gets a tile pattern of
+									its own.
+								</p>
+							</li>
+							<li class="step">
+								<h3>The team talks in one place</h3>
+								<p>
+									Comments and likes stay with the link. When someone shares it again months later,
+									the new note joins the same page instead of starting over.
+								</p>
+							</li>
+						</ol>
+						<div class="stage" aria-hidden="true">
+							<div class="scene">
+								<p class="bubble">
+									<span class="face" style="--tint: var(--tone-3)">ZD</span
+									><span>https://web.dev/articles/light-dark</span>
+								</p>
+								<div class="entry-lift">
+									<div class="entry">
+										<div class="cini entry-cover" data-motif="petal">
+											<span class="plate">W</span>
+										</div>
+										<div class="entry-text">
+											<p class="entry-facts">web.dev · article · 6 min</p>
+											<p class="entry-title">
+												light-dark(): light and dark theme colours in one line
+											</p>
+											<p class="entry-note">
+												<span class="face" style="--tint: var(--tone-3)">ZD</span
+												><span
+													><b>Zeynep Demir</b> Both themes in one declaration. Shall we use it in
+													the redesign?</span
+												>
+											</p>
+											<p class="entry-foot">
+												<span class="chip" style="--tint: var(--tone-1)">Frontend</span
+												><span class="chip" style="--tint: var(--tone-7)">Design</span
+												><span class="counts"
+													><svg class="icon" aria-hidden="true"><use href="#i-messages" /></svg>2
+													<svg class="icon" aria-hidden="true"><use href="#i-heart" /></svg>5</span
+												>
+											</p>
+										</div>
+									</div>
+								</div>
+								<ul class="thread">
+									<li>
+										<span class="face" style="--tint: var(--tone-6)">JW</span
+										><span><b>Jonas Weber</b> It also reads better in the code review.</span>
+									</li>
+									<li>
+										<span class="face" style="--tint: var(--tone-4)">MC</span
+										><span><b>Maya Chen</b> Tried it on the settings page. It works.</span>
+									</li>
+									<li class="again">
+										<span class="face" style="--tint: var(--tone-2)">SO</span
+										><span>Sam Okafor shared it again</span>
+									</li>
+								</ul>
+							</div>
+						</div>
+					</div>
 				</div>
 			</section>
 
@@ -225,50 +415,61 @@
 								<span class="tile-icon"
 									><svg class="icon" aria-hidden="true"><use href="#i-messages" /></svg
 								></span>
-								<h3>One link, one conversation</h3>
+								<h3>A page for every link</h3>
 								<p>
-									Links are matched by their canonical address. A second share joins the discussion
-									that already exists, and the page keeps every share beside it.
+									Links are matched by their canonical address, so a second share joins the
+									discussion that already exists. The page keeps every share, and shows what else
+									came from the same sections and the same site.
 								</p>
 							</div>
 							<div class="tile-shot">
 								<picture>
 									<source
 										media="(prefers-color-scheme: dark)"
-										srcset="./assets/shots/resource-en-dark.webp?v=4"
+										srcset="./assets/shots/resource-en-dark.webp?v=5"
 									/>
 									<img
-										src="./assets/shots/resource-en-light.webp?v=4"
+										src="./assets/shots/resource-en-light.webp?v=5"
 										width="1400"
 										height="1033"
-										alt="A link's page with its cover image, a Go to source button, likes, the share history and the discussion."
+										alt="A link's page: its cover beside the title on a ground in the link's own colour, likes, the discussion, the curator's note and the share history."
 										loading="lazy"
 									/>
 								</picture>
 							</div>
 						</li>
-
 						<li class="tile reveal">
 							<div class="tile-text">
 								<span class="tile-icon"
 									><svg class="icon" aria-hidden="true"><use href="#i-hash" /></svg
 								></span>
-								<h3>Sections, and links that stay out of the feed</h3>
+								<h3>Sections with a colour of their own</h3>
 								<p>
-									Admins keep the sections. A link can sit in several, and reference links can be
-									filed without showing up in the feed.
+									Admins keep the sections and pick their colour and icon. A link can sit in
+									several, and reference links can be filed without showing up in the feed.
 								</p>
 							</div>
 							<div class="tile-visual">
 								<ul class="mini-rail" aria-hidden="true">
-									<li class="is-active"><span>#</span>Frontend</li>
-									<li><span>#</span>Design</li>
-									<li><span>#</span>AI tools</li>
-									<li><span>#</span>Long reads</li>
+									<li class="is-active">
+										<span class="mark" style="--tint: var(--tone-1)"></span>Frontend<small
+											>10</small
+										>
+									</li>
+									<li>
+										<span class="mark" style="--tint: var(--tone-7)"></span>Design<small>9</small>
+									</li>
+									<li>
+										<span class="mark" style="--tint: var(--tone-6)"></span>AI tools<small>6</small>
+									</li>
+									<li>
+										<span class="mark" style="--tint: var(--tone-3)"></span>Long reads<small
+											>8</small
+										>
+									</li>
 								</ul>
 							</div>
 						</li>
-
 						<li class="tile reveal">
 							<div class="tile-text">
 								<span class="tile-icon"
@@ -312,10 +513,10 @@
 								<picture>
 									<source
 										media="(prefers-color-scheme: dark)"
-										srcset="./assets/shots/palette-en-dark.webp?v=4"
+										srcset="./assets/shots/palette-en-dark.webp?v=5"
 									/>
 									<img
-										src="./assets/shots/palette-en-light.webp?v=4"
+										src="./assets/shots/palette-en-light.webp?v=5"
 										width="1100"
 										height="836"
 										alt="The command palette searching for css, with matching links highlighted."
@@ -325,6 +526,57 @@
 							</div>
 						</li>
 
+						<li class="tile tile-wide reveal">
+							<div class="tile-text">
+								<span class="tile-icon"
+									><svg class="icon" aria-hidden="true"><use href="#i-award" /></svg
+								></span>
+								<h3>Picks, with the reason why</h3>
+								<p>
+									Admins set the best finds apart with a note. The newest is the cover story, and
+									the last five open the home page.
+								</p>
+							</div>
+							<div class="tile-shot">
+								<picture>
+									<source
+										media="(prefers-color-scheme: dark)"
+										srcset="./assets/shots/picks-en-dark.webp?v=5"
+									/>
+									<img
+										src="./assets/shots/picks-en-light.webp?v=5"
+										width="1400"
+										height="1033"
+										alt="The picks page set like a magazine: a large cover, the issue number, the title and the curator's note."
+										loading="lazy"
+									/>
+								</picture>
+							</div>
+						</li>
+						<li class="tile reveal">
+							<div class="tile-text">
+								<span class="tile-icon"
+									><svg class="icon" aria-hidden="true"><use href="#i-chart" /></svg
+								></span>
+								<h3>Numbers without a tracker</h3>
+								<p>
+									Links and searches per day, counted in your own database. Nothing is sent
+									anywhere.
+								</p>
+							</div>
+							<div class="tile-visual">
+								<div class="mini-chart" aria-hidden="true">
+									<p><b>47</b> links in 14 days</p>
+									<div>
+										<i style="--v: 0.29"></i><i style="--v: 0.14"></i><i style="--v: 0.43"></i
+										><i style="--v: 0"></i><i style="--v: 0.57"></i><i style="--v: 0.29"></i
+										><i style="--v: 0.71"></i><i style="--v: 0.43"></i><i style="--v: 0.29"></i
+										><i style="--v: 0.86"></i><i style="--v: 0.57"></i><i style="--v: 0.43"></i
+										><i style="--v: 1"></i><i style="--v: 0.71"></i>
+									</div>
+								</div>
+							</div>
+						</li>
 						<li class="tile reveal">
 							<div class="tile-text">
 								<span class="tile-icon"
@@ -379,10 +631,10 @@
 								<picture>
 									<source
 										media="(prefers-color-scheme: dark)"
-										srcset="./assets/shots/mobile-en-dark.webp?v=4"
+										srcset="./assets/shots/mobile-en-dark.webp?v=5"
 									/>
 									<img
-										src="./assets/shots/mobile-en-light.webp?v=4"
+										src="./assets/shots/mobile-en-light.webp?v=5"
 										width="780"
 										height="1688"
 										alt=""
@@ -517,7 +769,7 @@ docker compose -f docker-compose.prod.yml exec app node build/cli.js create-admi
 				</div>
 			</section>
 
-			<section class="band" aria-labelledby="closing-title">
+			<section class="band band-closing" aria-labelledby="closing-title">
 				<div class="wrap">
 					<div class="closing reveal">
 						<div>
@@ -531,6 +783,20 @@ docker compose -f docker-compose.prod.yml exec app node build/cli.js create-admi
 							>
 						</div>
 					</div>
+				</div>
+				<div class="wall-row" aria-hidden="true">
+					<i class="cini" data-motif="rings" style="--tint: var(--tone-7); --step: 6"></i
+					><i class="cini" data-motif="arch" style="--tint: var(--tone-5); --step: 7"></i
+					><i class="cini" data-motif="petal" style="--tint: var(--tone-3); --step: 8"></i
+					><i class="cini" data-motif="weave" style="--tint: var(--tone-1); --step: 9"></i
+					><i class="cini" data-motif="frame" style="--tint: var(--tone-6); --step: 10"></i
+					><i class="cini" data-motif="star" style="--tint: var(--tone-4); --step: 11"></i
+					><i class="cini" data-motif="kite" style="--tint: var(--tone-2); --step: 12"></i
+					><i class="cini" data-motif="leaf" style="--tint: var(--tone-7); --step: 13"></i
+					><i class="cini" data-motif="rings" style="--tint: var(--tone-5); --step: 14"></i
+					><i class="cini" data-motif="arch" style="--tint: var(--tone-3); --step: 15"></i
+					><i class="cini" data-motif="petal" style="--tint: var(--tone-1); --step: 16"></i
+					><i class="cini" data-motif="weave" style="--tint: var(--tone-6); --step: 17"></i>
 				</div>
 			</section>
 		</main>

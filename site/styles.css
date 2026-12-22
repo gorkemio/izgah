@@ -1,7 +1,7 @@
 /*
- * izgah.com in the UI v5 style (docs/designs/izgah-ui-v5.md §12): the app's Jade colours and Geist
- * type, solid surfaces with hairline borders and ring-plus-drop shadows, real screenshots of the app,
- * no decorative gradients. No build step.
+ * izgah.com (docs/designs/izgah-ui-v5.md §12, izgah-ui-v6.md §8): the app's Jade colours, Geist type
+ * and çini tiles, solid surfaces with hairline borders, real screenshots of the app, no decorative
+ * gradients. Motion follows the scroll position and needs no script. No build step.
  */
 
 @font-face {
@@ -184,6 +184,71 @@ kbd {
 	margin-inline: auto;
 }
 
+/* Çini tiles and tinted surfaces, as in the app (src/lib/styles/components.css). --tint is one of the
+   member tones of palette.css; only its hue and chroma are used. */
+
+.cini {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	background: light-dark(oklch(from var(--tint) 0.56 c h), oklch(from var(--tint) 0.38 c h));
+}
+
+.cini::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: light-dark(oklch(from var(--tint) 0.72 c h), oklch(from var(--tint) 0.54 c h));
+	mask: var(--motif) center / var(--cini-size, 56px);
+}
+
+[data-motif='petal'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M0 0C20 0 32 12 32 32C12 32 0 20 0 0Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='star'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M32 1L23 10H10V23L1 32H32ZM32 17L27.6 21.4H21.4V27.6L17 32H32Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='rings'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M0 0H30A30 30 0 0 1 0 30ZM0 0H18A18 18 0 0 1 0 18Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='weave'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M0 10L10 0H26L0 26ZM32 14V32H14Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='kite'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M0 0L32 13V32H13ZM22 22V32H32V22Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='arch'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M2 32A30 30 0 0 1 32 2V13A19 19 0 0 0 13 32ZM22 32A10 10 0 0 1 32 22V32Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='frame'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M3 3H32V9H9V32H3ZM16 16H32V32H16Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+[data-motif='leaf'] {
+	--motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath id='q' fill-rule='evenodd' d='M0 0C16 0 24 8 24 24C8 24 0 16 0 0ZM32 16V32H16C26 32 32 26 32 16Z'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 1 64 0)'/%3E%3Cuse href='%23q' transform='matrix(1 0 0 -1 0 64)'/%3E%3Cuse href='%23q' transform='matrix(-1 0 0 -1 64 64)'/%3E%3C/svg%3E");
+}
+
+.face,
+.mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--tint);
+	color: var(--on-tone);
+	font-size: 0.65rem;
+	font-weight: 600;
+}
+
 /* Header */
 
 .site-head {
@@ -344,6 +409,12 @@ kbd {
 	font-weight: 500;
 }
 
+@media (prefers-contrast: more) {
+	.eyebrow b {
+		color: var(--color-highlight-fg);
+	}
+}
+
 .hero h1 {
 	max-width: 19ch;
 	margin: 24px auto 0;
@@ -399,10 +470,45 @@ kbd {
 .showcase {
 	position: relative;
 	margin-top: clamp(48px, 7vw, 80px);
-	padding-bottom: clamp(32px, 6vw, 72px);
+	padding-block: clamp(28px, 5vw, 64px);
+	perspective: 1600px;
+}
+
+/* The wall behind the screenshot, across the whole window. */
+.wall {
+	position: absolute;
+	inset: 0 calc(50% - 50vw);
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	grid-auto-rows: max-content;
+	align-content: start;
+	gap: 6px;
+	overflow: hidden;
+	padding: 6px;
+}
+
+/* One row of the same tiles closes the page. */
+.wall-row {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: 6px;
+	margin-top: clamp(56px, 9vw, 112px);
+	padding-inline: 6px;
+}
+
+.band.band-closing {
+	padding-bottom: 6px;
+}
+
+.wall .cini,
+.wall-row .cini {
+	aspect-ratio: 1;
+	border-radius: 12px;
+	--cini-size: 100% 100%;
 }
 
 .frame {
+	position: relative;
 	overflow: hidden;
 	border-radius: var(--radius);
 	background: var(--card);
@@ -416,16 +522,227 @@ kbd {
 .showcase .phone {
 	position: absolute;
 	right: clamp(-12px, -1vw, 0px);
-	bottom: 0;
+	bottom: clamp(12px, 2vw, 28px);
 	width: clamp(150px, 19%, 220px);
 	border-radius: 26px;
 	border: 6px solid var(--card);
 	outline: 1px solid var(--line);
+	box-shadow: 0 20px 40px -8px rgb(0 0 0 / 0.35);
 }
 
 @media (max-width: 720px) {
 	.showcase .phone {
 		display: none;
+	}
+}
+
+/* The way of a link: the steps beside a stage that shows what each one adds. Without scroll-driven
+   animations, on small screens and with reduced motion the stage shows the finished entry. */
+
+.story {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+	gap: clamp(32px, 6vw, 88px);
+	align-items: start;
+}
+
+.story-steps {
+	counter-reset: story;
+	display: grid;
+	gap: 36px;
+}
+
+.step {
+	counter-increment: story;
+}
+
+.step::before {
+	content: counter(story);
+	color: var(--accent-text);
+	font-size: 0.9rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.step h3 {
+	margin-top: 6px;
+	font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+
+.step p {
+	max-width: 46ch;
+	margin-top: 12px;
+	color: var(--fg-2);
+	font-size: 1.05rem;
+	text-wrap: pretty;
+}
+
+.stage {
+	padding: clamp(16px, 3vw, 40px);
+	border-radius: 28px;
+	background: var(--muted);
+}
+
+.scene {
+	display: grid;
+	gap: 14px;
+	max-width: 520px;
+	width: 100%;
+	margin-inline: auto;
+}
+
+.bubble {
+	display: flex;
+	align-items: center;
+	justify-self: start;
+	gap: 10px;
+	max-width: 100%;
+	padding: 9px 16px 9px 9px;
+	border: 1px solid var(--line);
+	border-radius: 18px 18px 18px 4px;
+	background: var(--card);
+	box-shadow: var(--elevation);
+	font-size: 0.92rem;
+}
+
+.bubble > :last-child {
+	overflow: hidden;
+	color: var(--accent-text);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.entry {
+	--tint: var(--tone-1);
+	padding: 8px;
+	border: 1px solid color-mix(in oklab, var(--tint) 28%, var(--line));
+	border-radius: 20px;
+	background: color-mix(in oklab, var(--tint) 9%, var(--card));
+	box-shadow: var(--elevation);
+}
+
+.entry-cover {
+	display: grid;
+	place-items: center;
+	height: clamp(130px, 17vw, 200px);
+	border-radius: 12px;
+}
+
+.plate {
+	display: grid;
+	place-items: center;
+	width: 56px;
+	height: 56px;
+	border-radius: 16px;
+	background: var(--card);
+	font-size: 1.6rem;
+	font-weight: 650;
+}
+
+.entry-text {
+	display: grid;
+	gap: 8px;
+	padding: 14px 10px 8px;
+}
+
+.entry-facts,
+.counts {
+	color: var(--fg-2);
+	font-size: 0.82rem;
+}
+
+.entry-title {
+	font-size: 1.15rem;
+	font-weight: 600;
+	line-height: 1.25;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+
+.entry-note,
+.thread li {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	font-size: 0.92rem;
+	line-height: 1.4;
+}
+
+.entry-note b,
+.thread b {
+	margin-inline-end: 4px;
+	font-weight: 600;
+}
+
+.entry-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 10px 3px 8px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: var(--card);
+	font-size: 0.8rem;
+}
+
+.chip::before {
+	content: '';
+	width: 9px;
+	height: 9px;
+	border-radius: 3px;
+	background: var(--tint);
+}
+
+.counts {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-inline-start: auto;
+}
+
+.counts .icon {
+	width: 15px;
+	height: 15px;
+}
+
+.counts .icon + .icon,
+.counts .icon:last-of-type {
+	margin-inline-start: 6px;
+}
+
+.thread {
+	display: grid;
+	gap: 8px;
+}
+
+.thread li {
+	padding: 10px 14px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--card);
+}
+
+.thread .again {
+	border-style: dashed;
+	background: none;
+	color: var(--fg-2);
+}
+
+@media (max-width: 900px) {
+	.story {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
@@ -834,19 +1151,11 @@ kbd {
 	gap: 4px 20px;
 }
 
-/* Motion: content rises in as it scrolls into view, where the browser supports scroll-driven
-   animations and the reader has not asked for reduced motion. */
+/* Motion. The entrance of the hero runs once; everything else follows the scroll position, where the
+   browser supports it and the reader has not asked for reduced motion. */
 
 @media (prefers-reduced-motion: no-preference) {
-	@supports (animation-timeline: view()) {
-		.reveal {
-			animation: rise linear both;
-			animation-timeline: view();
-			animation-range: entry 0% entry 40%;
-		}
-	}
-
-	.hero > .wrap > * {
+	.hero > .wrap > :not(.showcase) {
 		animation: rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 	}
 
@@ -861,12 +1170,185 @@ kbd {
 	.hero > .wrap > :nth-child(n + 4) {
 		animation-delay: 180ms;
 	}
+
+	.wall .cini {
+		animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+		animation-delay: calc(var(--step) * 45ms);
+	}
+
+	@supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+		.reveal {
+			animation: rise linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry 40%;
+		}
+
+		/* The screenshot leans back until it is scrolled into place. */
+		.frame {
+			transform-origin: 50% 0;
+			animation: straighten linear both;
+			animation-timeline: view();
+			animation-range: entry 0% cover 45%;
+		}
+
+		.showcase .phone {
+			animation: drift linear both;
+			animation-timeline: view();
+			animation-range: cover 0% cover 60%;
+		}
+
+		.mini-chart i {
+			animation: grow linear both;
+			animation-timeline: view();
+			animation-range: entry 0% entry 100%;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 901px) and (min-height: 640px) {
+	@supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+		.story {
+			timeline-scope: --found, --read, --talk;
+		}
+
+		.story-steps {
+			gap: 0;
+		}
+
+		.step {
+			display: grid;
+			align-content: center;
+			min-height: 82vh;
+		}
+
+		.step:first-child {
+			min-height: 64vh;
+		}
+
+		/* As tall as the stage, so that the last text stands in the middle when the stage lets go. */
+		.step:last-child {
+			min-height: calc(100vh - 60px);
+		}
+
+		.entry-cover {
+			height: clamp(96px, 20vh, 200px);
+		}
+
+		.step:nth-child(1) {
+			view-timeline: --found;
+		}
+
+		.step:nth-child(2) {
+			view-timeline: --read;
+		}
+
+		.step:nth-child(3) {
+			view-timeline: --talk;
+		}
+
+		.stage {
+			position: sticky;
+			top: 76px;
+			display: grid;
+			align-content: center;
+			height: calc(100vh - 92px);
+			margin-block: 16px;
+			padding-block: 16px;
+		}
+
+		.bubble {
+			animation: hand-over linear both;
+			animation-timeline: --read;
+			animation-range: entry 10% entry 75%;
+		}
+
+		.entry-lift {
+			animation: make-room linear both;
+			animation-timeline: --talk;
+			animation-range: entry 10% entry 80%;
+		}
+
+		.entry {
+			transform-origin: 20% 0;
+			animation: unfold linear both;
+			animation-timeline: --read;
+			animation-range: entry 30% entry 95%;
+		}
+
+		.entry-text > * {
+			animation: rise linear both;
+			animation-timeline: --read;
+			animation-range: entry 60% cover 42%;
+		}
+
+		.entry-text > :nth-child(n + 3) {
+			animation-range: entry 75% cover 48%;
+		}
+
+		.thread li {
+			animation: rise linear both;
+			animation-timeline: --talk;
+			animation-range: entry 45% entry 85%;
+		}
+
+		.thread li:nth-child(2) {
+			animation-range: entry 60% entry 100%;
+		}
+
+		.thread li:nth-child(3) {
+			animation-range: entry 80% cover 50%;
+		}
+	}
 }
 
 @keyframes rise {
 	from {
 		opacity: 0;
 		transform: translateY(16px);
+	}
+}
+
+@keyframes straighten {
+	from {
+		transform: rotateX(14deg) scale(0.94);
+	}
+}
+
+@keyframes drift {
+	from {
+		transform: translateY(72px);
+	}
+}
+
+@keyframes grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+
+/* The address waits in the middle of the stage, then gives way to the entry it becomes. */
+@keyframes hand-over {
+	from {
+		transform: translateY(240px) scale(1.12);
+	}
+	70% {
+		opacity: 1;
+	}
+	to {
+		transform: none;
+	}
+}
+
+@keyframes unfold {
+	from {
+		opacity: 0;
+		transform: translateY(90px) scale(0.86);
+	}
+}
+
+@keyframes make-room {
+	from {
+		transform: translateY(70px);
 	}
 }
 
@@ -884,6 +1366,7 @@ kbd {
 @media print {
 	.site-head,
 	.showcase,
+	.stage,
 	.tile-shot,
 	.copy-btn {
 		display: none;
@@ -916,8 +1399,44 @@ kbd {
 	color: var(--fg-2);
 }
 
-.mini-rail span {
-	color: var(--fg-2);
+.mini-rail .mark {
+	width: 20px;
+	height: 20px;
+	border-radius: 6px;
+}
+
+.mini-rail small {
+	margin-inline-start: auto;
+	font-size: 0.78rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.mini-chart p {
+	margin: 0 0 14px;
+}
+
+.mini-chart b {
+	margin-inline-end: 6px;
+	color: var(--fg);
+	font-size: 2rem;
+	font-weight: 600;
+	letter-spacing: -0.04em;
+}
+
+.mini-chart > div {
+	display: flex;
+	align-items: end;
+	gap: 4px;
+	height: 96px;
+	border-bottom: 1px solid var(--line);
+}
+
+.mini-chart i {
+	flex: 1;
+	height: calc(var(--v) * 100%);
+	border-radius: 4px 4px 0 0;
+	background: var(--accent);
+	transform-origin: bottom;
 }
 
 .mini-rail .is-active {
@@ -1016,8 +1535,13 @@ kbd {
 
 @media (max-width: 720px) {
 	.showcase .frame {
-		max-width: 340px;
+		max-width: 300px;
 		margin-inline: auto;
 		border-radius: 28px;
+	}
+
+	.wall,
+	.wall-row {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 	}
 }
