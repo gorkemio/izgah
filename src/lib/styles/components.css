@@ -94,18 +94,6 @@
 		color: var(--background);
 	}
 
-	.btn-accent {
-		background: var(--primary);
-		color: var(--primary-foreground);
-		border-color: transparent;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.btn-accent:hover:not(:disabled, [aria-disabled='true']) {
-		background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
-		color: var(--primary-foreground);
-	}
-
 	@media (prefers-contrast: more), (forced-colors: active) {
 		.btn-primary {
 			box-shadow: none;
@@ -159,27 +147,10 @@
 		color: var(--destructive);
 	}
 
-	.btn-icon {
-		inline-size: 32px;
-		min-inline-size: 32px;
-		padding: 0;
-	}
-
-	.btn-icon.btn-sm {
-		inline-size: 28px;
-		min-inline-size: 28px;
-	}
-
 	@media (pointer: coarse) {
 		.btn,
 		.btn-sm {
 			min-block-size: 44px;
-		}
-
-		.btn-icon,
-		.btn-icon.btn-sm {
-			inline-size: 44px;
-			min-inline-size: 44px;
 		}
 	}
 
@@ -454,11 +425,6 @@
 		background: var(--accent);
 	}
 
-	.tag-accent {
-		color: var(--foreground);
-		background: var(--muted);
-	}
-
 	.badge {
 		display: inline-flex;
 		align-items: center;
@@ -531,11 +497,6 @@
 		line-height: 1;
 	}
 
-	html[data-shortcuts='off'] .kbd-hint,
-	html:not([data-shortcuts]) .kbd-hint {
-		display: none;
-	}
-
 	/* Search hit highlight (§1.1 & §1.2) */
 	mark.hl {
 		background: var(--highlight);
@@ -556,15 +517,6 @@
 		color: var(--foreground);
 		background: var(--background);
 		border-block-end: 1px solid var(--border);
-	}
-
-	.unseen-mark {
-		display: inline-block;
-		inline-size: 8px;
-		block-size: 8px;
-		background: var(--primary);
-		border-radius: 9999px;
-		flex: none;
 	}
 
 	.feed-list {
@@ -856,6 +808,7 @@
 			grid-template-columns: var(--table-label-width, 7.5rem) 1fr;
 			gap: var(--space-2);
 			align-items: var(--table-stack-align, center);
+			justify-items: start;
 		}
 
 		.data-table td.num-col {
@@ -1050,51 +1003,97 @@
 		color: var(--muted-foreground);
 	}
 
-	/* ---- Admin KPI tiles (izgah-ui-v5.md §5.6): one card per figure ---- */
-	.kpi-strip {
+	/* ---- Admin screens (izgah-ui-v6.md §8) ---- */
+	.admin-page {
+		display: grid;
+		gap: var(--space-5);
+		min-inline-size: 0;
+	}
+
+	.stat-tiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
 		gap: var(--space-3);
 	}
 
-	.kpi-box {
-		display: grid;
-		align-content: start;
-		gap: 2px;
-		padding: var(--space-4);
+	@media (width < 640px) {
+		.stat-tiles {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.stat-tiles > :last-child:nth-child(odd) {
+			grid-column: 1 / -1;
+		}
+	}
+
+	.table-card,
+	.form-panel {
+		min-inline-size: 0;
 		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
+		border: 1px solid var(--hairline);
+		border-radius: var(--radius-2xl);
 		box-shadow: var(--elevation-sm);
 	}
 
-	.kpi-box h2,
-	.kpi-label {
-		margin: 0;
-		font: var(--type-meta);
+	.table-card {
+		overflow: hidden;
+	}
+
+	.form-panel,
+	.dialog-panel {
+		display: grid;
+		gap: var(--space-4);
+	}
+
+	.form-panel {
+		padding: 18px 20px;
+	}
+
+	.form-panel h2 {
+		font: var(--type-section);
+	}
+
+	.form-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+		gap: var(--space-4);
+	}
+
+	.dialog-desc {
 		color: var(--muted-foreground);
 	}
 
-	.kpi-value-row {
+	.dialog-footer,
+	.row-actions,
+	.pagination-row {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 var(--space-2);
+		justify-content: flex-end;
+		gap: var(--space-2);
 	}
 
-	.kpi-value {
-		margin: 0;
-		font: 600 1.5rem / 1.2 var(--font-sans);
-		letter-spacing: -0.02em;
-		font-variant-numeric: tabular-nums;
-		color: var(--foreground);
+	.pagination-row {
+		justify-content: flex-start;
 	}
 
-	.kpi-sub {
-		margin: 0;
+	.table-summary,
+	.date-cell {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
 		color: var(--muted-foreground);
+	}
+
+	@container (width >= 640px) {
+		.data-table :is(.date-cell, .row-actions) {
+			flex-wrap: nowrap;
+			white-space: nowrap;
+		}
+	}
+
+	@container (width < 640px) {
+		.row-actions {
+			justify-content: flex-start;
+		}
 	}
 
 	/* ---- Inline status banners (JS-off fallback for toasts, form results) ---- */
@@ -1173,13 +1172,6 @@
 		.badge,
 		.status-pill {
 			border-color: CanvasText;
-		}
-
-		.tag-accent,
-		.unseen-mark {
-			background: Highlight;
-			color: HighlightText;
-			border-color: Highlight;
 		}
 
 		.kbd {

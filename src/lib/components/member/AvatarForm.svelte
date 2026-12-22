@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhance } from '$app/forms';
@@ -11,9 +12,11 @@
 	/** Profile photo upload and removal (docs/designs/izgah-ui-v5.md §10.2). */
 	interface Props {
 		user: { id: string; name: string; avatarAssetKey: string | null };
+		/** Stands beside the photo, above its buttons. */
+		children?: Snippet;
 	}
 
-	let { user }: Props = $props();
+	let { user, children }: Props = $props();
 
 	const MAX_BYTES = 5 * 1024 * 1024;
 	const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -63,10 +66,11 @@
 	};
 </script>
 
-<div class="avatar-form flex flex-wrap items-center gap-4">
-	<MemberAvatar id={user.id} name={user.name} avatarAssetKey={avatarKey} class="size-16 text-xl" />
-	<div class="grid gap-2">
-		<div class="flex flex-wrap gap-2">
+<div class="avatar-form flex flex-wrap items-center gap-x-5 gap-y-3">
+	<MemberAvatar id={user.id} name={user.name} avatarAssetKey={avatarKey} class="size-24 text-3xl" />
+	<div class="grid min-w-0 gap-2">
+		{@render children?.()}
+		<div class="mt-1 flex flex-wrap gap-2">
 			<form
 				method="POST"
 				action="?/setAvatar"

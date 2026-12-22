@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AuthWall from '#lib/components/auth/AuthWall.svelte';
 	import { t } from '#lib/i18n/index.ts';
 	import { instanceName } from '#lib/instance.ts';
 	import type { Snippet } from 'svelte';
@@ -13,8 +14,8 @@
 			: null;
 </script>
 
-<!-- Auth layout (docs/designs/izgah-ui-v5.md §5.7): the brand, the promise and a sample entry on
-     a quiet surface; the form in a card. Below 768px the left column becomes a compact top strip. -->
+<!-- Auth layout (docs/designs/izgah-ui-v5.md §5.7): the brand, the promise and a wall of
+     tiles around a sample entry; the form in a card. Below 768px the left column becomes a compact top strip. -->
 <div class="auth-layout">
 	<aside class="auth-aside" aria-label={t('auth.aboutLabel', { name: instanceName() })}>
 		<div class="aside-top">
@@ -32,17 +33,7 @@
 		<div class="aside-body">
 			<p class="tagline">{t('auth.tagline')}</p>
 
-			<div class="studio-preview" aria-hidden="true">
-				<p class="preview-head">
-					<span class="preview-avatar">ZD</span>
-					<span class="preview-author">Zeynep Demir</span>
-					<span class="preview-meta">18:52</span>
-				</p>
-				<div class="preview-body">
-					<p class="preview-title">{t('auth.previewTitle')}</p>
-					<p class="preview-foot">{t('auth.previewFoot')}</p>
-				</div>
-			</div>
+			<AuthWall />
 		</div>
 
 		<p class="aside-foot">{t('auth.inviteOnly')}</p>
@@ -130,68 +121,6 @@
 		letter-spacing: -0.02em;
 		color: var(--foreground);
 		text-wrap: balance;
-	}
-
-	/* A static feed entry (decorative, aria-hidden) in the v5 card look. */
-	.studio-preview {
-		display: grid;
-		gap: var(--space-3);
-		max-inline-size: 26rem;
-		padding: var(--space-4);
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-md);
-	}
-
-	.preview-head {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin: 0;
-	}
-
-	.preview-avatar {
-		display: grid;
-		place-items: center;
-		inline-size: 24px;
-		block-size: 24px;
-		border-radius: 9999px;
-		font-size: 10px;
-		font-weight: 600;
-		color: var(--avatar-foreground);
-		background: var(--avatar-3);
-	}
-
-	.preview-meta {
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
-	}
-
-	.preview-author {
-		font: var(--type-ui);
-		color: var(--foreground);
-	}
-
-	.preview-body {
-		display: grid;
-		gap: 3px;
-		padding: var(--space-3);
-		border: 1px solid var(--hairline);
-		border-radius: 8px;
-	}
-
-	.preview-title {
-		margin: 0;
-		font: var(--type-title);
-		color: var(--foreground);
-	}
-
-	.preview-foot {
-		margin: 0;
-		font: var(--type-hint);
-		color: var(--muted-foreground);
 	}
 
 	.aside-foot {
@@ -454,22 +383,8 @@
 		margin-block-start: var(--space-1);
 	}
 
-	@media (prefers-contrast: more), (forced-colors: active) {
-		.auth-aside {
-			background-image: none;
-		}
-
-		.studio-preview {
-			box-shadow: none;
-		}
-	}
-
 	@media (forced-colors: active) {
 		.auth-aside {
-			border-color: CanvasText;
-		}
-
-		.studio-preview {
 			border-color: CanvasText;
 		}
 

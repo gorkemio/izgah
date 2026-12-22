@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import Layers from '@lucide/svelte/icons/layers';
+	import Link2 from '@lucide/svelte/icons/link-2';
+	import Users from '@lucide/svelte/icons/users';
+	import DayChart from '#lib/components/admin/DayChart.svelte';
+	import StatTile from '#lib/components/admin/StatTile.svelte';
+	import SectionMark from '#lib/components/sections/SectionMark.svelte';
+	import { sectionTone } from '#lib/format/avatar.ts';
 	import { cssText, formatNumber, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -12,7 +19,27 @@
 		return formatNumber(ratio, { style: 'percent', maximumFractionDigits: 1 });
 	}
 
-	const formatDate = formatWhen;
+	const totals = $derived(data.metrics.totals);
+	const shareDays = $derived(
+		data.metrics.daily.map((day) => ({
+			key: day.key,
+			value: day.shares,
+			detail: day.apiShares > 0 ? t('metrics.fromExtension', { count: day.apiShares }) : undefined
+		}))
+	);
+	const searchDays = $derived(
+		data.metrics.daily.map((day) => ({
+			key: day.key,
+			value: day.searches,
+			detail:
+				day.emptySearches > 0
+					? t('metrics.withoutResults', { count: day.emptySearches })
+					: undefined
+		}))
+	);
+	const busiest = $derived(
+		Math.max(1, ...data.metrics.sectionUsage.map((section) => section.sharesLast30Days))
+	);
 </script>
 
 <svelte:head>
@@ -24,38 +51,102 @@
 		<h1 tabindex="-1">{t('metrics.heading')}</h1>
 		<p class="page-lead">
 			{t('metrics.lead')}
-			<time datetime={data.metrics.generatedAt}>{formatDate(data.metrics.generatedAt)}</time>.
+			<time datetime={data.metrics.generatedAt}>{formatWhen(data.metrics.generatedAt)}</time>.
 		</p>
 	</header>
 
-	<section class="kpi-strip" aria-label={t('metrics.totals')}>
-		<article class="kpi-box">
-			<h2>{t('metrics.activeMembers')}</h2>
-			<div class="kpi-value-row">
-				<p class="kpi-value">{data.metrics.totals.activeUsers}</p>
-				<p class="kpi-sub">
-					{t('metrics.deactivated', { count: data.metrics.totals.disabledUsers })}
-				</p>
+	<section class="stat-tiles" aria-label={t('metrics.totals')}>
+		<StatTile
+			icon={Users}
+			label={t('metrics.activeMembers')}
+			value={totals.activeUsers}
+			note={t('metrics.deactivated', { count: totals.disabledUsers })}
+		/>
+		<StatTile
+			icon={Link2}
+			label={t('metrics.activeShares')}
+			value={totals.activeShares}
+			note={t('metrics.unassigned', { count: totals.unassignedActiveShares })}
+		/>
+		<StatTile
+			icon={Layers}
+			label={t('metrics.resources')}
+			value={totals.canonicalResources}
+			note={t('metrics.failedJobs', { count: totals.deadUnfurlJobs })}
+			alert={totals.deadUnfurlJobs > 0}
+		/>
+	</section>
+
+	<div class="charts">
+		<DayChart
+			id="daily-shares"
+			title={t('metrics.sharesPerDay')}
+			days={shareDays}
+			todayKey={data.todayKey}
+			unit={(count) => t('home.linksUnit', { count })}
+			period={t('table.last30')}
+		/>
+		<DayChart
+			id="daily-searches"
+			title={t('metrics.searchesPerDay')}
+			days={searchDays}
+			todayKey={data.todayKey}
+			unit={(count) => t('metrics.searchesUnit', { count })}
+			period={t('table.last30')}
+		/>
+	</div>
+
+	<section class="table-card" aria-labelledby="section-usage-heading">
+		<div class="table-toolbar">
+			<h2 id="section-usage-heading">{t('metrics.bySection')}</h2>
+		</div>
+
+		{#if data.metrics.sectionUsage.length === 0}
+			<EmptyState size="sm" inset icon={FolderOpen} title={t('share.noSections')} />
+		{:else}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div tabindex="0" role="region" aria-labelledby="section-usage-heading" class="table-wrapper">
+				<table
+					class="data-table responsive-sections-stats-table"
+					style:--label-2={cssText(t('table.last30'))}
+					style:--label-3={cssText(t('table.totalActiveShares'))}
+				>
+					<caption class="visually-hidden">{t('metrics.sectionCaption')}</caption>
+					<thead>
+						<tr>
+							<th scope="col">{t('sectionsAdmin.colSection')}</th>
+							<th scope="col">{t('table.last30')}</th>
+							<th scope="col" class="num-col">{t('table.totalActiveShares')}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.metrics.sectionUsage as stat (stat.id)}
+							<tr>
+								<th scope="row">
+									<a href="/sections/{stat.slug}" class="section-link">
+										<SectionMark section={stat} size={24} />
+										{stat.name}
+									</a>
+								</th>
+								<td class="usage-cell">
+									<span class="usage">
+										<span class="usage-number">{formatNumber(stat.sharesLast30Days)}</span>
+										<span class="usage-track" aria-hidden="true">
+											<span
+												class="usage-bar tint-surface"
+												style:--tint="var(--avatar-{sectionTone(stat)})"
+												style:inline-size="{(stat.sharesLast30Days / busiest) * 100}%"
+											></span>
+										</span>
+									</span>
+								</td>
+								<td class="num-col">{stat.totalShares}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
-		</article>
-		<article class="kpi-box">
-			<h2>{t('metrics.activeShares')}</h2>
-			<div class="kpi-value-row">
-				<p class="kpi-value">{data.metrics.totals.activeShares}</p>
-				<p class="kpi-sub">
-					{t('metrics.unassigned', { count: data.metrics.totals.unassignedActiveShares })}
-				</p>
-			</div>
-		</article>
-		<article class="kpi-box">
-			<h2>{t('metrics.resources')}</h2>
-			<div class="kpi-value-row">
-				<p class="kpi-value">{data.metrics.totals.canonicalResources}</p>
-				<p class="kpi-sub">
-					{t('metrics.failedJobs', { count: data.metrics.totals.deadUnfurlJobs })}
-				</p>
-			</div>
-		</article>
+		{/if}
 	</section>
 
 	<section class="table-card" aria-labelledby="rolling-windows-heading">
@@ -159,93 +250,81 @@
 			</table>
 		</div>
 	</section>
-
-	<section class="table-card" aria-labelledby="section-usage-heading">
-		<div class="table-toolbar">
-			<h2 id="section-usage-heading">{t('metrics.bySection')}</h2>
-		</div>
-
-		{#if data.metrics.sectionUsage.length === 0}
-			<EmptyState size="sm" inset icon={FolderOpen} title={t('share.noSections')} />
-		{:else}
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<div tabindex="0" role="region" aria-labelledby="section-usage-heading" class="table-wrapper">
-				<table
-					class="data-table responsive-sections-stats-table"
-					style:--label-2={cssText(t('table.slug'))}
-					style:--label-3={cssText(t('table.last30'))}
-					style:--label-4={cssText(t('table.totalActiveShares'))}
-				>
-					<caption class="visually-hidden">{t('metrics.sectionCaption')}</caption>
-					<thead>
-						<tr>
-							<th scope="col">{t('sectionsAdmin.colSection')}</th>
-							<th scope="col">{t('table.slug')}</th>
-							<th scope="col" class="num-col">{t('table.last30')}</th>
-							<th scope="col" class="num-col">{t('table.totalActiveShares')}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.metrics.sectionUsage as stat (stat.id)}
-							<tr>
-								<th scope="row">{stat.name}</th>
-								<td><code class="slug-code">/{stat.slug}</code></td>
-								<td class="num-col">{stat.sharesLast30Days}</td>
-								<td class="num-col">{stat.totalShares}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{/if}
-	</section>
 </div>
 
 <style>
-	.admin-page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-
 	.page-lead time {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
 	}
 
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
+	.charts {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+		gap: var(--space-3);
 	}
 
-	.responsive-metrics-table {
+	.data-table {
 		--table-label-width: 9.5rem;
 	}
 
-	.responsive-sections-stats-table {
-		--table-label-width: 9.5rem;
-	}
-
-	.responsive-metrics-table tbody th,
-	.responsive-sections-stats-table tbody th {
+	.data-table tbody th {
 		font: var(--type-ui);
 		font-weight: 600;
-		color: var(--foreground);
 	}
 
-	.responsive-metrics-table tbody td.num-col,
-	.responsive-sections-stats-table tbody td.num-col {
+	.data-table tbody td.num-col {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
-		color: var(--foreground);
 	}
 
-	.slug-code {
+	.section-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.section-link:hover {
+		text-decoration: underline;
+	}
+
+	.usage {
+		display: grid;
+		grid-template-columns: 2.5rem minmax(0, 1fr);
+		align-items: center;
+		min-inline-size: 10rem;
+	}
+
+	.usage-number {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
+	}
+
+	/* Bars start from one line; the longest is the busiest section. */
+	.usage-track {
+		border-inline-start: 1px solid var(--border);
+	}
+
+	.usage-bar {
+		display: block;
+		block-size: 12px;
+		background: var(--tint-mark);
+		border-radius: 0 4px 4px 0;
+		transform-origin: left;
+		animation: grow 480ms var(--ease) backwards;
+	}
+
+	@keyframes grow {
+		from {
+			transform: scaleX(0);
+		}
+	}
+
+	@media (forced-colors: active) {
+		.usage-bar {
+			background: CanvasText;
+		}
 	}
 </style>

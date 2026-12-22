@@ -79,7 +79,7 @@
 	{/if}
 
 	{#if data.items.length === 0}
-		<section class="panel">
+		<section class="form-panel">
 			<EmptyState
 				size="sm"
 				inset
@@ -105,7 +105,7 @@
 				};
 			}}
 		>
-			<section class="panel" aria-labelledby="target-sections-heading">
+			<section class="form-panel" aria-labelledby="target-sections-heading">
 				<h2 id="target-sections-heading">{t('unassigned.targets')}</h2>
 				{#if data.sections.length === 0}
 					<EmptyState
@@ -291,24 +291,6 @@
 		gap: var(--space-5);
 	}
 
-	.panel {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding: 18px 20px;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.panel h2 {
-		margin: 0;
-		font: var(--type-section);
-		letter-spacing: -0.01em;
-		font-variant-numeric: tabular-nums;
-	}
-
 	.sections-fieldset {
 		border: 0;
 		margin: 0;
@@ -361,20 +343,6 @@
 		gap: var(--space-2);
 	}
 
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.table-summary {
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--link);
-	}
-
 	.responsive-unassigned-table {
 		--table-cell-align: top;
 	}
@@ -412,19 +380,6 @@
 	.channel-badge {
 		font: var(--type-hint);
 		color: var(--muted-foreground);
-	}
-
-	.date-cell {
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
-	}
-
-	.pagination-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin: 0;
 	}
 
 	@media (pointer: coarse) {

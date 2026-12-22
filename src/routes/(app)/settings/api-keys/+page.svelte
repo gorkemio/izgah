@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { copyText } from '#lib/client/copy.ts';
 	import { watchFieldValidity } from '#lib/client/field-validity.ts';
+	import Panel from '#lib/components/settings/Panel.svelte';
+	import PanelRow from '#lib/components/settings/PanelRow.svelte';
+	import CopyButton from '#lib/components/ui/CopyButton.svelte';
 	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { t } from '#lib/i18n/index.ts';
@@ -11,11 +13,6 @@
 	import { enhance } from '$app/forms';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
 	import type { ActionData, PageData } from './$types';
-
-	interface CommandLikeEvent extends Event {
-		command?: string;
-		source?: HTMLElement | null;
-	}
 
 	interface PendingRevokeKey {
 		id: string;
@@ -31,12 +28,7 @@
 	let revoking = $state(false);
 	let liveAnnouncement = $state('');
 
-	let codeEl = $state<HTMLElement | null>(null);
-	let copyBtnEl = $state<HTMLButtonElement | null>(null);
-	let copyTipVisible = $state(false);
-	let copyStatusText = $state('');
-	let copyToggle = false;
-	let copyTimer: number | undefined;
+	const copyWords = { copied: t('apiKeys.copied'), failed: t('apiKeys.copyFailed') };
 
 	let revokeDialogOpen = $state(false);
 	let pendingRevoke = $state<PendingRevokeKey | null>(null);
@@ -65,60 +57,6 @@
 				liveAnnouncement = message;
 			}
 		});
-	});
-
-	async function performCopy(text: string): Promise<void> {
-		if (!text) {
-			return;
-		}
-		if (copyTimer !== undefined) {
-			window.clearTimeout(copyTimer);
-		}
-		copyToggle = !copyToggle;
-
-		const said = (await copyText(text)) ? t('apiKeys.copied') : t('apiKeys.copyFailed');
-		copyStatusText = copyToggle ? said : `${said}\u00A0`;
-
-		copyTipVisible = true;
-		copyTimer = window.setTimeout(() => {
-			copyTipVisible = false;
-		}, 1500);
-	}
-
-	$effect(() => {
-		const targetEl = codeEl;
-		const buttonEl = copyBtnEl;
-		if (!targetEl || !buttonEl) {
-			return;
-		}
-
-		const handleCommand = (event: Event) => {
-			const cmdEvent = event as CommandLikeEvent;
-			if (cmdEvent.command !== '--copy') {
-				return;
-			}
-			void performCopy(targetEl.textContent?.trim() ?? '');
-		};
-
-		const handleClickFallback = () => {
-			void performCopy(targetEl.textContent?.trim() ?? '');
-		};
-
-		targetEl.addEventListener('command', handleCommand, true);
-		const supportsCommandInvoker = 'CommandEvent' in window;
-		if (!supportsCommandInvoker) {
-			buttonEl.addEventListener('click', handleClickFallback);
-		}
-
-		return () => {
-			targetEl.removeEventListener('command', handleCommand, true);
-			if (!supportsCommandInvoker) {
-				buttonEl.removeEventListener('click', handleClickFallback);
-			}
-			if (copyTimer !== undefined) {
-				window.clearTimeout(copyTimer);
-			}
-		};
 	});
 
 	function openRevokeDialog(key: PendingRevokeKey): void {
@@ -166,19 +104,14 @@
 				{t('apiKeys.showOnce')}
 			</p>
 			<div class="secret-row">
-				<code bind:this={codeEl} id="new-api-key-value">{form.createdKey.rawKey}</code>
-				<span class="copy-control">
-					<button
-						bind:this={copyBtnEl}
-						type="button"
-						class="btn btn-primary btn-sm"
-						command="--copy"
-						commandfor="new-api-key-value"
-					>
-						<span>{t('apiKeys.copy')}</span>
-					</button>
-					<span class="tip" class:visible={copyTipVisible} role="status">{copyStatusText}</span>
-				</span>
+				<code id="new-api-key-value">{form.createdKey.rawKey}</code>
+				<CopyButton
+					text={form.createdKey.rawKey}
+					label={t('apiKeys.copy')}
+					announce={copyWords}
+					class="btn btn-primary btn-sm"
+					iconClass="size-3.5"
+				/>
 			</div>
 		</section>
 	{/if}
@@ -195,122 +128,114 @@
 		</div>
 	{/if}
 
-	<section class="settings-section" aria-labelledby="extension-heading">
-		<h2 id="extension-heading" class="section-title">{t('apiKeys.extensionTitle')}</h2>
-		<div class="settings-rows">
-			<div class="settings-row">
-				<div class="settings-row-info">
-					<label for="instance-origin" class="settings-row-title">
-						{t('apiKeys.serverAddress')}
-					</label>
-					<p id="instance-origin-hint" class="field-hint">{t('apiKeys.extensionStep')}</p>
-				</div>
-				<div class="settings-row-control extension-control">
-					<input
-						id="instance-origin"
-						class="input instance-origin"
-						type="url"
-						readonly
-						value={page.url.origin}
-						aria-describedby="instance-origin-hint"
-						onfocus={(event) => event.currentTarget.select()}
-					/>
-					<a
-						href={`${sourceUrl()}/tree/main/extensions#readme`}
-						class="btn btn-subtle btn-sm"
-						rel="noopener noreferrer"
-						target="_blank"
-					>
-						<span>{t('apiKeys.extensionGuide')}</span>
-					</a>
-				</div>
+	<Panel id="extension-heading" title={t('apiKeys.extensionTitle')}>
+		<PanelRow
+			title={t('apiKeys.serverAddress')}
+			for="instance-origin"
+			hint={t('apiKeys.extensionStep')}
+			hintId="instance-origin-hint"
+		>
+			<div class="address">
+				<input
+					id="instance-origin"
+					class="input instance-origin"
+					type="url"
+					readonly
+					value={page.url.origin}
+					aria-describedby="instance-origin-hint"
+					onfocus={(event) => event.currentTarget.select()}
+				/>
+				<CopyButton
+					text={page.url.origin}
+					label={t('apiKeys.copyAddress')}
+					announce={copyWords}
+					class="btn btn-outline"
+					iconClass="size-3.5"
+				/>
 			</div>
-		</div>
-	</section>
+			<a
+				href={`${sourceUrl()}/tree/main/extensions#readme`}
+				class="btn btn-subtle btn-sm"
+				rel="noopener noreferrer"
+				target="_blank"
+			>
+				<span>{t('apiKeys.extensionGuide')}</span>
+			</a>
+		</PanelRow>
+	</Panel>
 
-	<section class="settings-section" aria-labelledby="create-key-heading">
-		<h2 id="create-key-heading" class="section-title">{t('apiKeys.createHeading')}</h2>
+	<Panel id="create-key-heading" title={t('apiKeys.createHeading')}>
+		<PanelRow title={t('apiKeys.access')} hint={t('apiKeys.accessHint')}>
+			<div class="create-column">
+				{#if form?.createError}
+					<div class="banner banner-error" role="alert">
+						<span>{form.createError}</span>
+					</div>
+				{/if}
 
-		<div class="settings-rows">
-			<div class="settings-row">
-				<div class="settings-row-info">
-					<p class="settings-row-title">{t('apiKeys.access')}</p>
-					<p class="field-hint">
-						{t('apiKeys.accessHint')}
+				{#if atKeyLimit}
+					<p class="banner banner-warn">
+						<span>
+							{t('apiKeys.limitReached', { max: data.maxKeys })}
+						</span>
 					</p>
-				</div>
+				{/if}
 
-				<div class="settings-row-control create-column">
-					{#if form?.createError}
-						<div class="banner banner-error" role="alert">
-							<span>{form.createError}</span>
-						</div>
-					{/if}
-
-					{#if atKeyLimit}
-						<p class="banner banner-warn">
-							<span>
-								{t('apiKeys.limitReached', { max: data.maxKeys })}
-							</span>
+				<form
+					bind:this={createFormEl}
+					method="POST"
+					action="?/create"
+					class="create-form"
+					use:enhance={() => {
+						creating = true;
+						return async ({ result, update }) => {
+							await update({ reset: result.type === 'success' });
+							if (result.type === 'success') {
+								nameInvalid = false;
+							}
+							creating = false;
+						};
+					}}
+				>
+					<div class="field" class:is-invalid={nameInvalid}>
+						<label for="key-name">{t('apiKeys.name')}</label>
+						<p id="key-name-hint" class="field-hint">
+							{t('apiKeys.nameHint')}
 						</p>
-					{/if}
+						<input
+							id="key-name"
+							name="name"
+							type="text"
+							maxlength="80"
+							required
+							disabled={atKeyLimit}
+							aria-invalid="false"
+							aria-describedby="key-name-hint"
+							data-hint="key-name-hint"
+							data-error="key-name-error"
+							value={form?.name ?? ''}
+							class="input"
+						/>
+						<p
+							id="key-name-error"
+							class="field-error error-msg"
+							data-message={t('apiKey.nameEmpty')}
+						>
+							<span>{t('apiKey.nameEmpty')}</span>
+						</p>
+					</div>
 
-					<form
-						bind:this={createFormEl}
-						method="POST"
-						action="?/create"
-						class="create-form"
-						use:enhance={() => {
-							creating = true;
-							return async ({ result, update }) => {
-								await update({ reset: result.type === 'success' });
-								if (result.type === 'success') {
-									nameInvalid = false;
-								}
-								creating = false;
-							};
-						}}
-					>
-						<div class="field" class:is-invalid={nameInvalid}>
-							<label for="key-name">{t('apiKeys.name')}</label>
-							<p id="key-name-hint" class="field-hint">
-								{t('apiKeys.nameHint')}
-							</p>
-							<input
-								id="key-name"
-								name="name"
-								type="text"
-								maxlength="80"
-								required
-								disabled={atKeyLimit}
-								aria-invalid="false"
-								aria-describedby="key-name-hint"
-								data-hint="key-name-hint"
-								data-error="key-name-error"
-								value={form?.name ?? ''}
-								class="input"
-							/>
-							<p
-								id="key-name-error"
-								class="field-error error-msg"
-								data-message={t('apiKey.nameEmpty')}
-							>
-								<span>{t('apiKey.nameEmpty')}</span>
-							</p>
-						</div>
+					<div>
+						<button type="submit" class="btn btn-primary" disabled={creating || atKeyLimit}>
+							{creating ? t('apiKeys.creating') : t('apiKeys.createHeading')}
+						</button>
+					</div>
 
-						<div>
-							<button type="submit" class="btn btn-primary" disabled={creating || atKeyLimit}>
-								{creating ? t('apiKeys.creating') : t('apiKeys.createHeading')}
-							</button>
-						</div>
-
-						<div class="visually-hidden" aria-live="polite">{liveAnnouncement}</div>
-					</form>
-				</div>
+					<div class="visually-hidden" aria-live="polite">{liveAnnouncement}</div>
+				</form>
 			</div>
-		</div>
-	</section>
+		</PanelRow>
+	</Panel>
 
 	<section class="table-card" aria-labelledby="active-keys-heading">
 		<header class="table-toolbar">
@@ -432,69 +357,20 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Strict serif boundary: all h2 subheadings stay --font-sans (--type-section). */
-	.extension-control {
-		display: grid;
+	.address {
+		display: flex;
 		gap: var(--space-2);
-		justify-items: start;
+		max-inline-size: 28rem;
+		margin-block-end: var(--space-3);
 	}
 
 	.instance-origin {
-		inline-size: 100%;
-		font-family: var(--font-mono);
-	}
-
-	/* Each group is a card with a titled header (izgah-ui-v5.md §5.6). */
-	.settings-section {
-		display: grid;
 		min-inline-size: 0;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.section-title {
-		font: var(--type-section);
-		color: var(--foreground);
-		padding: 14px 20px;
-		border-block-end: 1px solid var(--hairline);
+		font-family: var(--font-mono);
 	}
 
 	.section-title-plain {
 		font: var(--type-section);
-		color: var(--foreground);
-	}
-
-	.settings-rows {
-		display: grid;
-		padding-inline: 20px;
-	}
-
-	.settings-row {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-3);
-		padding-block: 18px;
-		align-items: start;
-	}
-
-	@media (min-width: 768px) {
-		.settings-row {
-			grid-template-columns: 240px minmax(0, 1fr);
-			gap: var(--space-5);
-		}
-	}
-
-	.settings-row-info {
-		display: grid;
-		gap: 4px;
-		min-inline-size: 0;
-	}
-
-	.settings-row-title {
-		font: var(--type-ui);
-		font-weight: 600;
 		color: var(--foreground);
 	}
 
@@ -512,7 +388,7 @@
 		padding: var(--space-4);
 		background: color-mix(in oklab, var(--primary) 12%, transparent);
 		border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent);
-		border-radius: 12px;
+		border-radius: var(--radius-2xl);
 	}
 
 	@media (min-width: 640px) {
@@ -556,26 +432,6 @@
 		word-break: break-all;
 	}
 
-	.copy-control {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-
-	.tip {
-		opacity: 0;
-		pointer-events: none;
-		font: var(--type-ui);
-		font-weight: 600;
-		color: var(--link);
-		transition: opacity var(--dur-fast) var(--ease);
-	}
-
-	.tip.visible {
-		opacity: 1;
-	}
-
 	.create-form {
 		display: grid;
 		gap: var(--space-4);
@@ -595,15 +451,6 @@
 	.field:has(:is(:user-invalid, :global(.user-invalid-fallback))) .error-msg,
 	.field.is-invalid .error-msg {
 		display: flex;
-	}
-
-	/* Studio table-card for active API keys. */
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
 	}
 
 	.table-toolbar {
@@ -699,12 +546,5 @@
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-2);
-	}
-
-	@media (forced-colors: active) {
-		.table-card,
-		.secret-box {
-			box-shadow: none;
-		}
 	}
 </style>

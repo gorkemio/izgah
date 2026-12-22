@@ -12,11 +12,9 @@
 	interface Props {
 		/** Server-rendered choice; the shared ThemeState wins once it exists. */
 		theme: ThemeChoice;
-		variant?: 'menu' | 'list';
-		legend?: string;
 	}
 
-	let { theme, variant = 'menu', legend = t('theme.legend') }: Props = $props();
+	let { theme }: Props = $props();
 
 	const themeState = getThemeState();
 	const current = $derived(themeState?.value ?? theme);
@@ -42,14 +40,9 @@
 	};
 </script>
 
-<form
-	method="POST"
-	action="/settings?/setTheme"
-	class="theme-form is-{variant}"
-	use:enhance={handleEnhance}
->
+<form method="POST" action="/settings?/setTheme" class="theme-form" use:enhance={handleEnhance}>
 	<fieldset>
-		<legend>{legend}</legend>
+		<legend>{t('theme.legend')}</legend>
 		<div class="theme-options">
 			{#each options as [value, label, Icon] (value)}
 				<label class="theme-option">
@@ -60,7 +53,7 @@
 						checked={current === value}
 						onchange={(event) => event.currentTarget.form?.requestSubmit()}
 					/>
-					{#if variant === 'menu'}<Icon class="size-3.5" aria-hidden="true" />{/if}
+					<Icon class="size-3.5" aria-hidden="true" />
 					<span>{label}</span>
 				</label>
 			{/each}
@@ -71,33 +64,33 @@
 </form>
 
 <style>
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
-		min-inline-size: 0;
-	}
-
 	.theme-option {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
-		gap: 7px;
+		justify-content: center;
+		gap: 5px;
+		min-block-size: 28px;
 		font: var(--type-ui);
+		font-size: 0.75rem;
+		color: var(--muted-foreground);
+		border-radius: 7px;
 		cursor: pointer;
 		transition:
 			background-color var(--dur-fast) var(--ease),
-			color var(--dur-fast) var(--ease),
-			border-color var(--dur-fast) var(--ease);
+			color var(--dur-fast) var(--ease);
 	}
 
 	/* Account menu: three equal segments between hairlines; the radio covers its segment. */
-	.is-menu fieldset {
-		margin-block: 5px;
+	fieldset {
+		min-inline-size: 0;
+		margin: 5px 0;
 		padding: 5px 2px 7px;
-		border-block: 1px solid var(--hairline);
+		border: solid var(--hairline);
+		border-width: 1px 0;
 	}
 
-	.is-menu legend {
+	legend {
 		float: inline-start;
 		inline-size: 100%;
 		padding: 3px 6px 6px;
@@ -106,7 +99,7 @@
 		color: var(--muted-foreground);
 	}
 
-	.is-menu .theme-options {
+	.theme-options {
 		clear: both;
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -116,17 +109,7 @@
 		border-radius: 9px;
 	}
 
-	.is-menu .theme-option {
-		position: relative;
-		justify-content: center;
-		gap: 5px;
-		min-block-size: 28px;
-		font-size: 0.75rem;
-		color: var(--muted-foreground);
-		border-radius: 7px;
-	}
-
-	.is-menu .theme-option input {
+	.theme-option input {
 		position: absolute;
 		inset: 0;
 		margin: 0;
@@ -135,51 +118,15 @@
 		cursor: pointer;
 	}
 
-	.is-menu .theme-option:hover {
+	.theme-option:hover {
 		color: var(--foreground);
 	}
 
-	.is-menu .theme-option:has(:checked) {
+	.theme-option:has(:checked) {
 		font-weight: 500;
 		color: var(--foreground);
 		background: var(--card);
 		box-shadow: var(--edge), var(--elevation-sm);
-	}
-
-	/* Settings: a plain radio list (izgah-ui-v4 §7), native radios with visible labels. */
-	.is-list legend {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
-
-	.is-list .theme-options {
-		display: grid;
-		gap: 2px;
-	}
-
-	.is-list .theme-option {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-block-size: 32px;
-		font: var(--type-ui);
-		font-weight: 400;
-		color: var(--foreground);
-		cursor: pointer;
-	}
-
-	.is-list .theme-option:has(input:checked) {
-		font-weight: 600;
-	}
-
-	.is-list input {
-		inline-size: 16px;
-		block-size: 16px;
-		margin: 0;
 	}
 
 	@media (pointer: coarse) {
@@ -189,7 +136,7 @@
 	}
 
 	@media (forced-colors: active) {
-		.is-menu .theme-option:has(:checked) {
+		.theme-option:has(:checked) {
 			forced-color-adjust: none;
 			color: HighlightText;
 			background: Highlight;

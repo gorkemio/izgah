@@ -266,7 +266,7 @@
 		</div>
 	{/if}
 
-	<section class="panel" aria-labelledby="create-section-heading">
+	<section class="form-panel" aria-labelledby="create-section-heading">
 		<h2 id="create-section-heading">{t('sectionsAdmin.create')}</h2>
 
 		<form
@@ -750,53 +750,11 @@
 </Dialog>
 
 <style>
-	.admin-page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-
-	.panel {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding: 18px 20px;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.panel h2 {
-		margin: 0;
-		font: var(--type-section);
-		letter-spacing: -0.01em;
-		font-variant-numeric: tabular-nums;
-	}
-
 	.section-form,
 	.dialog-form {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.form-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-		gap: var(--space-4);
-	}
-
-	.form-actions {
-		display: flex;
-	}
-
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
 	}
 
 	.look-details summary {
@@ -864,33 +822,10 @@
 		gap: var(--space-1);
 	}
 
-	.row-actions {
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		justify-content: flex-end;
-		gap: var(--space-1);
-	}
-
 	@container (width < 640px) {
-		.sort-controls,
-		.row-actions {
-			justify-content: flex-start;
+		.sort-controls {
 			flex-wrap: wrap;
 		}
-	}
-
-	.dialog-panel {
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.dialog-desc {
-		margin: 0;
-		font: var(--type-body);
-		color: var(--muted-foreground);
 	}
 
 	.conflict-box {
@@ -923,12 +858,5 @@
 
 	.resolve-form .field {
 		flex: 1 1 12rem;
-	}
-
-	.dialog-footer {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: var(--space-2);
 	}
 </style>

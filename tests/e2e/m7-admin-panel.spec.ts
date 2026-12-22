@@ -276,6 +276,8 @@ test.describe('Milestone M7 — Admin Panel, Audit Logs & SQL Metrics E2E', () =
 			await expect(page.locator('.banner-success')).toContainText('Yönetici olarak güncellendi');
 
 			// Test destructive disable confirmation <dialog> autofocus on "Vazgeç" and Esc cancel
+			const rowMenu = zeynepRow.getByRole('button', { name: 'Zeynep Kaya için işlemler' });
+			await rowMenu.click();
 			await zeynepRow.getByRole('button', { name: /Pasifleştir \(Zeynep Kaya\)/ }).click();
 			const disableDialog = page.locator('dialog').filter({ hasText: 'Üyeyi pasifleştir' });
 			await expectDialogOpenWithContain(disableDialog);
@@ -283,9 +285,11 @@ test.describe('Milestone M7 — Admin Panel, Audit Logs & SQL Metrics E2E', () =
 
 			await page.keyboard.press('Escape');
 			await expect(disableDialog).toBeHidden();
+			await expect(rowMenu).toBeFocused();
 			await expect(zeynepRow).toContainText('Aktif');
 
 			// Now confirm disable
+			await rowMenu.click();
 			await zeynepRow.getByRole('button', { name: /Pasifleştir \(Zeynep Kaya\)/ }).click();
 			await expectDialogOpenWithContain(disableDialog);
 			await disableDialog.getByRole('button', { name: 'Evet, pasifleştir' }).click();

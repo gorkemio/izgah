@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
-	import { copyText } from '#lib/client/copy.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { page } from '$app/state';
+	import StatusTiles from '#lib/components/StatusTiles.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
+	import CopyButton from '#lib/components/ui/CopyButton.svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import Copy from '@lucide/svelte/icons/copy';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 
 	interface Props {
 		/** Where the "home" link points; signed-out visitors go to /login. */
@@ -15,8 +15,6 @@
 	}
 
 	let { homeHref = '/', homeLabel = t('error.backToFeed') }: Props = $props();
-
-	const NBSP = String.fromCharCode(0xa0);
 
 	const heading = $derived.by(() => {
 		switch (page.status) {
@@ -44,42 +42,21 @@
 		return raw ?? t('error.serverMessage');
 	});
 
-	const isServerError = $derived(page.status >= 500);
-
-	let copyStatus = $state('');
-	let toggle = false;
-
-	async function copyRequestId(): Promise<void> {
-		const id = page.error?.requestId;
-		if (!id) {
-			return;
-		}
-		const copied = await copyText(id);
-		toggle = !toggle;
-		const text = copied ? t('error.copied') : t('error.copyManually');
-		copyStatus = toggle ? text : `${text}${NBSP}`;
-	}
+	/** Worth another try as it is: the server failed, or asked to slow down. */
+	const canRetry = $derived(page.status >= 500 || page.status === 429);
 </script>
 
 <svelte:head>
 	<title>{pageTitle(heading)}</title>
 </svelte:head>
 
-<!-- Error page (docs/designs/izgah-ui-v5.md §5.7): a quiet card with the status, the message, the
-     request id to quote and one way back. -->
-<div
-	class="error-content mx-auto grid w-full max-w-[32rem] justify-items-start gap-3 rounded-2xl border bg-card p-7 shadow-sm"
->
-	<p
-		class="error-code inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground tabular-nums"
-		class:is-server-error={isServerError}
-	>
-		{#if isServerError}
-			<TriangleAlert class="size-3.5" aria-hidden="true" />
-		{/if}
-		<span>{page.status}</span>
-	</p>
-	<h1 tabindex="-1" class="text-2xl font-semibold tracking-[-0.02em] outline-none">{heading}</h1>
+<!-- Error page (docs/designs/izgah-ui-v6.md §8): the status on three tiles, the message, the request
+     id to quote, another try where that can help and one way back. -->
+<div class="error-content mx-auto grid w-full max-w-[32rem] justify-items-start gap-3">
+	<StatusTiles status={page.status} />
+	<h1 tabindex="-1" class="mt-4 text-3xl font-semibold tracking-[-0.02em] outline-none">
+		{heading}
+	</h1>
 	<p class="error-message text-[14.5px] leading-relaxed text-muted-foreground">{message}</p>
 	{#if page.error?.requestId}
 		<div
@@ -91,28 +68,28 @@
 					{page.error.requestId}
 				</code>
 			</p>
-			<button
-				type="button"
+			<CopyButton
+				text={page.error.requestId}
+				label={t('error.copyRequestId')}
+				announce={{ copied: t('error.copied'), failed: t('error.copyManually') }}
 				class={buttonVariants({ variant: 'ghost', size: 'xs' })}
-				onclick={copyRequestId}
-			>
-				<Copy aria-hidden="true" />
-				<span>{t('common.copy')}</span>
-			</button>
-			<span class="copy-status sr-only" role="status">{copyStatus}</span>
+			/>
 		</div>
 	{/if}
-	<p class="error-actions pt-2">
+	<p class="error-actions flex flex-wrap gap-2 pt-2">
+		{#if canRetry}
+			<a
+				href={page.url.pathname + page.url.search}
+				data-sveltekit-reload
+				class={buttonVariants({ variant: 'outline' })}
+			>
+				<RotateCw aria-hidden="true" />
+				<span>{t('error.tryAgain')}</span>
+			</a>
+		{/if}
 		<a href={homeHref} class={buttonVariants()}>
 			<ArrowLeft aria-hidden="true" />
 			<span>{homeLabel}</span>
 		</a>
 	</p>
 </div>
-
-<style>
-	.error-code.is-server-error {
-		color: var(--destructive);
-		background: color-mix(in oklab, var(--destructive) 10%, transparent);
-	}
-</style>

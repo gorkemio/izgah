@@ -16,6 +16,8 @@
 
 	interface Props {
 		text: string;
+		/** Said to screen readers afterwards; the default speaks of a link. */
+		announce?: { copied: string; failed: string };
 		/** Accessible name, for example with the title of the link. */
 		label: string;
 		class?: string;
@@ -24,7 +26,7 @@
 		wordClass?: string;
 	}
 
-	let { text, label, class: className = '', iconClass, wordClass }: Props = $props();
+	let { text, label, announce, class: className = '', iconClass, wordClass }: Props = $props();
 
 	const SHOWN_MS = 2000;
 
@@ -42,7 +44,11 @@
 	async function copy(): Promise<void> {
 		clearTimeout(timer);
 		status = (await copyText(text)) ? 'copied' : 'failed';
-		toasts.announce(status === 'copied' ? t('link.copied') : t('link.copyFailed'));
+		toasts.announce(
+			status === 'copied'
+				? (announce?.copied ?? t('link.copied'))
+				: (announce?.failed ?? t('link.copyFailed'))
+		);
 		timer = setTimeout(() => (status = 'idle'), SHOWN_MS);
 	}
 </script>
