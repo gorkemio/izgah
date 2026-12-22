@@ -101,6 +101,14 @@ docker exec -it <uygulama-konteyneri> node build/cli.js reset-admin --email admi
 
 Her iki komut denetim kaydına yazılır ve hesabın oturumlarını ve API anahtarlarını iptal eder.
 
+### Yükseltmeden sonra görsel renkleri
+
+0005 veritabanı geçişinden önce saklanan görsellerin yer tutucu rengi, bulanık önizlemesi ve dar kopyaları yoktur. Bu komut onları diskteki dosyalardan üretir (ağ isteği yapmaz); bitmiş görselleri atlar, bu yüzden durdurulup yeniden çalıştırılabilir:
+
+```sh
+docker exec -it <uygulama-konteyneri> node build/cli.js media:backfill
+```
+
 ### Yedekleme
 
 [`scripts/offbox-backup.sh`](./scripts/offbox-backup.sh) (günlük `pg_dump` ve kapak görselleri, S3 uyumlu depolamaya) ve [`scripts/pre-deploy-backup.sh`](./scripts/pre-deploy-backup.sh) (göç içeren sürümlerden önce elle alınan döküm) sunucu üzerinde çalışır. Cron örnekleri ve geri yükleme denemesi için bkz. [docs/deploy/dokploy.md](./docs/deploy/dokploy.md#backups).

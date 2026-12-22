@@ -9,6 +9,7 @@ import {
 	pgEnum,
 	pgTable,
 	primaryKey,
+	smallint,
 	text,
 	timestamp,
 	uniqueIndex
@@ -71,6 +72,14 @@ export interface ProviderMeta {
 	stars?: number;
 	language?: string;
 	authorName?: string;
+	/** Repository topics, at most four (GitHub). */
+	topics?: string[];
+	/** Alternative text the page gives for its preview image (docs/designs/izgah-ui-v6.md §9). */
+	imageAlt?: string;
+	/** Publication date as an ISO 8601 UTC string. */
+	publishedAt?: string;
+	/** Video length in seconds. */
+	durationSeconds?: number;
 }
 
 export const users = pgTable(
@@ -212,10 +221,37 @@ export const mediaAssets = pgTable(
 		height: integer('height').notNull(),
 		refCount: integer('ref_count').notNull().default(0),
 		orphanedAt: timestamp('orphaned_at', { withTimezone: true }),
+		/**
+		 * Content colour (docs/designs/izgah-ui-v6.md §1): the mean colour as `#rrggbb`, and the
+		 * accent as OKLCH hue and chroma × 1000 (both null when the image is neutral).
+		 */
+		placeholder: text('placeholder'),
+		accentHue: smallint('accent_hue'),
+		accentChroma: smallint('accent_chroma'),
+		/** A 16 px WebP data URI shown blurred while a cover loads (§2.3). */
+		lqip: text('lqip'),
+		/** Narrower copies written next to the file as `<key>.w<width>.webp` (§2.4). */
+		variantWidths: smallint('variant_widths')
+			.array()
+			.notNull()
+			.default(sql`'{}'::smallint[]`),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(table) => [
 		check('media_assets_ref_count_nonnegative_chk', sql`${table.refCount} >= 0`),
+		check(
+			'media_assets_placeholder_hex_chk',
+			sql`${table.placeholder} IS NULL OR ${table.placeholder} ~ '^#[0-9a-f]{6}$'`
+		),
+		check(
+			'media_assets_accent_chk',
+			sql`(${table.accentHue} IS NULL AND ${table.accentChroma} IS NULL) OR (${table.accentHue} BETWEEN 0 AND 359 AND ${table.accentChroma} BETWEEN 30 AND 140)`
+		),
+		check(
+			'media_assets_lqip_chk',
+			// No semicolon in the literal: drizzle-kit would split the statement there.
+			sql`${table.lqip} IS NULL OR (starts_with(${table.lqip}, 'data:image/webp') AND char_length(${table.lqip}) <= 2048)`
+		),
 		check('media_assets_mime_type_webp_chk', sql`${table.mimeType} = 'image/webp'`),
 		check('media_assets_dimensions_positive_chk', sql`${table.width} > 0 AND ${table.height} > 0`),
 		check('media_assets_byte_size_positive_chk', sql`${table.byteSize} > 0`),
@@ -336,13 +372,21 @@ export const sections = pgTable(
 		name: text('name').notNull().unique(),
 		description: text('description'),
 		sortOrder: integer('sort_order').notNull().default(0),
+		/** One of the eight avatar tones; null derives it from the id (docs/designs/izgah-ui-v6.md §3.3). */
+		tone: smallint('tone'),
+		/** A key from the curated icon set in `src/lib/sections/icons.ts`; null shows a tone dot. */
+		icon: text('icon'),
 		createdById: text('created_by_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'restrict' }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},
-	(table) => [index('sections_sort_order_name_idx').on(table.sortOrder, table.name)]
+	(table) => [
+		index('sections_sort_order_name_idx').on(table.sortOrder, table.name),
+		check('sections_tone_chk', sql`${table.tone} IS NULL OR ${table.tone} BETWEEN 1 AND 8`),
+		check('sections_icon_chk', sql`${table.icon} IS NULL OR ${table.icon} ~ '^[a-z0-9-]{1,32}$'`)
+	]
 );
 
 export const linkShareSections = pgTable(

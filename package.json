@@ -34,6 +34,7 @@
 		"seed:demo": "node --import 'data:text/javascript,import{registerHooks}from\"node:module\";registerHooks({resolve(s,c,n){return s===\"$app/env\"?{shortCircuit:true,url:\"data:text/javascript,export const building=false,dev=true,browser=false,version=0;\"}:n(s,c);}})' --import tsx scripts/seed-demo.ts"
 	},
 	"dependencies": {
+		"@material/material-color-utilities": "0.3.0",
 		"better-auth": "^1.7.28",
 		"drizzle-orm": "^0.45.2",
 		"htmlparser2": "^10.0.0",

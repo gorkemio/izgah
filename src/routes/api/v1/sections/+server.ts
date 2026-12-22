@@ -27,7 +27,15 @@ export const GET: RequestHandler = async (event) => {
 			...(clientName ? { client_name: clientName } : {})
 		});
 
-		return apiJson({ sections: sectionsList }, getRequestId(event));
+		// The public shape stays as documented (izgah-core.md); tone and icon are for the web app only.
+		const publicSections = sectionsList.map(({ id, slug, name, description, sortOrder }) => ({
+			id,
+			slug,
+			name,
+			description,
+			sortOrder
+		}));
+		return apiJson({ sections: publicSections }, getRequestId(event));
 	} catch (error) {
 		return handleApiV1Error(error, event);
 	}

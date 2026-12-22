@@ -92,6 +92,14 @@ docker exec -it <app-container> node build/cli.js reset-admin --email admin@exam
 
 Both commands are written to the audit log and revoke the account's sessions and API keys.
 
+### Image colours after an upgrade
+
+Images stored before database migration 0005 have no placeholder colour, blurred preview or narrower copies. This command fills them in from the files already on disk (no network calls); it skips finished images, so it can be stopped and run again:
+
+```sh
+docker exec -it <app-container> node build/cli.js media:backfill
+```
+
 ### Backups
 
 [`scripts/offbox-backup.sh`](./scripts/offbox-backup.sh) (a daily `pg_dump` plus thumbnails, to S3-compatible storage) and [`scripts/pre-deploy-backup.sh`](./scripts/pre-deploy-backup.sh) (a manual dump before releases with migrations) run on the host. See [docs/deploy/dokploy.md](./docs/deploy/dokploy.md#backups) for cron examples and a restore drill.

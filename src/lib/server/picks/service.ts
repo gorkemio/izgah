@@ -3,6 +3,14 @@
  * an optional note. Every change is written to the audit log in the same transaction.
  */
 import { and, count, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
+import {
+	iconAssets,
+	iconAssetJoinOn,
+	resourceCardColumns,
+	siteIconJoinOn,
+	thumbnailJoinOn,
+	toFeedResource
+} from '#lib/server/feed/select.ts';
 import { recordAuditLog } from '#lib/server/audit.ts';
 import { db, type Database } from '#lib/server/db/client.ts';
 import {
@@ -216,26 +224,15 @@ export async function listCuratorPicks(
 			curatorId: users.id,
 			curatorName: users.name,
 			curatorAvatarAssetKey: users.avatarAssetKey,
-			resourceId: canonicalResources.id,
-			canonicalUrl: canonicalResources.canonicalUrl,
-			domain: canonicalResources.domain,
-			contentType: canonicalResources.contentType,
-			title: canonicalResources.title,
-			description: canonicalResources.description,
-			siteName: canonicalResources.siteName,
-			thumbnailAssetKey: canonicalResources.thumbnailAssetKey,
-			thumbnailWidth: mediaAssets.width,
-			thumbnailHeight: mediaAssets.height,
-			siteIconAssetKey: siteIcons.assetKey,
-			likeCount: canonicalResources.likeCount,
-			commentCount: canonicalResources.commentCount,
+			...resourceCardColumns,
 			sharedBy
 		})
 		.from(curatorPicks)
 		.innerJoin(canonicalResources, eq(canonicalResources.id, curatorPicks.resourceId))
 		.innerJoin(users, eq(users.id, curatorPicks.curatorId))
-		.leftJoin(mediaAssets, eq(canonicalResources.thumbnailAssetKey, mediaAssets.assetKey))
-		.leftJoin(siteIcons, eq(siteIcons.domain, canonicalResources.domain))
+		.leftJoin(mediaAssets, thumbnailJoinOn)
+		.leftJoin(siteIcons, siteIconJoinOn)
+		.leftJoin(iconAssets, iconAssetJoinOn)
 		.where(and(...conditions))
 		.orderBy(desc(curatorPicks.createdAt), desc(curatorPicks.id))
 		.limit(limit + 1);
@@ -253,21 +250,7 @@ export async function listCuratorPicks(
 			name: row.curatorName,
 			avatarAssetKey: row.curatorAvatarAssetKey
 		},
-		resource: {
-			id: row.resourceId,
-			canonicalUrl: row.canonicalUrl,
-			domain: row.domain,
-			contentType: row.contentType,
-			title: row.title,
-			description: row.description,
-			siteName: row.siteName,
-			thumbnailAssetKey: row.thumbnailAssetKey,
-			thumbnailWidth: row.thumbnailWidth,
-			thumbnailHeight: row.thumbnailHeight,
-			siteIconAssetKey: row.siteIconAssetKey,
-			likeCount: row.likeCount,
-			commentCount: row.commentCount
-		},
+		resource: toFeedResource(row),
 		sharedBy: row.sharedBy
 	}));
 

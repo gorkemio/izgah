@@ -1,4 +1,5 @@
 import { Parser } from 'htmlparser2';
+import { MAX_JSON_LD_CHARS, pageProviderMeta } from '#lib/server/unfurl/adapters/page-facts.ts';
 import { MAX_BODY_HTML_BYTES, ReadableTextCollector } from '#lib/server/unfurl/extract-text.ts';
 import { asciiLower } from '#lib/server/links/canonicalize.ts';
 import { isHostCircuitOpen, recordHostStatus } from '#lib/server/unfurl/circuit-breaker.ts';
@@ -215,6 +216,14 @@ export async function fetchHtmlMetadata(
 	let twitterImage: string | null = null;
 	let ogSiteName: string | null = null;
 	let ogType: string | null = null;
+	let imageAlt: string | null = null;
+	let publishedAt: string | null = null;
+	let authorName: string | null = null;
+	let videoDuration: string | null = null;
+	const jsonLd: string[] = [];
+	let jsonLdChars = 0;
+	let inJsonLd = false;
+	let jsonLdText = '';
 	const iconLinks: IconLink[] = [];
 	let headFinished = false;
 	let bytesRead = 0;
@@ -233,6 +242,11 @@ export async function fetchHtmlMetadata(
 				}
 				if (name === 'title') {
 					inTitleTag = true;
+					return;
+				}
+				if (name === 'script') {
+					inJsonLd = asciiLower((attribs.type ?? '').trim()) === 'application/ld+json';
+					jsonLdText = '';
 					return;
 				}
 				if (name === 'link') {
@@ -292,12 +306,36 @@ export async function fetchHtmlMetadata(
 						case 'og:type':
 							ogType ??= rawContent;
 							break;
+						case 'og:image:alt':
+						case 'twitter:image:alt':
+							imageAlt ??= rawContent;
+							break;
+						case 'article:published_time':
+						case 'og:article:published_time':
+						case 'datepublished':
+							publishedAt ??= rawContent;
+							break;
+						case 'author':
+						case 'article:author':
+							// article:author is often a profile URL; a later name tag may still follow.
+							if (!/^https?:\/\//i.test(rawContent)) {
+								authorName ??= rawContent;
+							}
+							break;
+						case 'og:video:duration':
+						case 'video:duration':
+							videoDuration ??= rawContent;
+							break;
 					}
 				}
 			},
 			ontext(text) {
 				if (headFinished) {
 					bodyText.text(text);
+				} else if (inJsonLd) {
+					if (jsonLdChars + jsonLdText.length + text.length <= MAX_JSON_LD_CHARS) {
+						jsonLdText += text;
+					}
 				} else if (inTitleTag && docTitle.length < 1024) {
 					docTitle += text;
 				}
@@ -309,6 +347,13 @@ export async function fetchHtmlMetadata(
 				}
 				if (name === 'title') {
 					inTitleTag = false;
+				} else if (name === 'script') {
+					if (inJsonLd && jsonLdText.trim()) {
+						jsonLd.push(jsonLdText);
+						jsonLdChars += jsonLdText.length;
+					}
+					inJsonLd = false;
+					jsonLdText = '';
 				} else if (name === 'head') {
 					headFinished = true;
 				}
@@ -397,7 +442,13 @@ export async function fetchHtmlMetadata(
 			title,
 			description,
 			siteName,
-			providerMeta: null,
+			providerMeta: pageProviderMeta({
+				imageAlt: thumbnailUrl ? imageAlt : null,
+				publishedAt,
+				authorName,
+				durationSeconds: videoDuration,
+				jsonLd
+			}),
 			thumbnailUrl,
 			ogType: normalizedOgType ? asciiLower(normalizedOgType) : null,
 			contentText: bodyText.result(),

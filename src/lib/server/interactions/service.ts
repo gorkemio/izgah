@@ -1,4 +1,13 @@
 import { and, asc, count, desc, eq, exists, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import {
+	iconAssets,
+	iconAssetJoinOn,
+	resourceCardColumns,
+	siteIconJoinOn,
+	thumbnailJoinOn,
+	toFeedResource
+} from '#lib/server/feed/select.ts';
+import type { FeedResource } from '#lib/types/feed.ts';
 import { db, type Database } from '#lib/server/db/client.ts';
 import {
 	canonicalResources,
@@ -11,11 +20,8 @@ import {
 	resourceLikes,
 	sections,
 	users,
-	type ContentType,
 	type NotificationKind,
-	type ProviderMeta,
 	type SourceChannel,
-	type UnfurlStatus,
 	type UserRole
 } from '#lib/server/db/schema.ts';
 import { t } from '#lib/i18n/index.ts';
@@ -117,25 +123,7 @@ export interface ResourceDiscussionShareItem {
 		name: string;
 		avatarAssetKey?: string | null;
 	};
-	resource: {
-		id: string;
-		canonicalUrl: string;
-		domain: string;
-		contentType: ContentType;
-		contentTypeLocked: boolean;
-		unfurlStatus: UnfurlStatus;
-		title: string | null;
-		description: string | null;
-		siteName: string | null;
-		providerMeta: ProviderMeta | null;
-		thumbnailAssetKey: string | null;
-		siteIconAssetKey?: string | null;
-		thumbnailWidth: number | null;
-		thumbnailHeight: number | null;
-		likeCount: number;
-		commentCount: number;
-		likedByViewer: boolean;
-	};
+	resource: FeedResource & { likedByViewer: boolean };
 	sections: Array<{
 		id: string;
 		slug: string;
@@ -145,26 +133,7 @@ export interface ResourceDiscussionShareItem {
 }
 
 export interface ResourceDiscussionData {
-	resource: {
-		id: string;
-		canonicalUrl: string;
-		domain: string;
-		contentType: ContentType;
-		contentTypeLocked: boolean;
-		unfurlStatus: UnfurlStatus;
-		title: string | null;
-		description: string | null;
-		siteName: string | null;
-		providerMeta: ProviderMeta | null;
-		thumbnailAssetKey: string | null;
-		siteIconAssetKey?: string | null;
-		thumbnailWidth: number | null;
-		thumbnailHeight: number | null;
-		likeCount: number;
-		commentCount: number;
-		likedByViewer: boolean;
-		createdAt: string;
-	};
+	resource: FeedResource & { likedByViewer: boolean; createdAt: string };
 	originalShareDeleted: boolean;
 	shares: ResourceDiscussionShareItem[];
 	comments: ResourceCommentItem[];
@@ -820,26 +789,13 @@ export async function getResourceDiscussion(input: {
 	const [resourceRow] = await db
 		.select({
 			id: canonicalResources.id,
-			canonicalUrl: canonicalResources.canonicalUrl,
-			domain: canonicalResources.domain,
-			contentType: canonicalResources.contentType,
-			contentTypeLocked: canonicalResources.contentTypeLocked,
-			unfurlStatus: canonicalResources.unfurlStatus,
-			title: canonicalResources.title,
-			description: canonicalResources.description,
-			siteName: canonicalResources.siteName,
-			providerMeta: canonicalResources.providerMeta,
-			thumbnailAssetKey: canonicalResources.thumbnailAssetKey,
-			siteIconAssetKey: siteIcons.assetKey,
-			thumbnailWidth: mediaAssets.width,
-			thumbnailHeight: mediaAssets.height,
-			likeCount: canonicalResources.likeCount,
-			commentCount: canonicalResources.commentCount,
+			...resourceCardColumns,
 			createdAt: canonicalResources.createdAt
 		})
 		.from(canonicalResources)
-		.leftJoin(mediaAssets, eq(canonicalResources.thumbnailAssetKey, mediaAssets.assetKey))
-		.leftJoin(siteIcons, eq(siteIcons.domain, canonicalResources.domain))
+		.leftJoin(mediaAssets, thumbnailJoinOn)
+		.leftJoin(siteIcons, siteIconJoinOn)
+		.leftJoin(iconAssets, iconAssetJoinOn)
 		.where(eq(canonicalResources.id, input.resourceId))
 		.limit(1);
 
@@ -918,6 +874,7 @@ export async function getResourceDiscussion(input: {
 	}
 
 	const likedByViewer = likedSet.has(resourceRow.id);
+	const cardResource = toFeedResource(resourceRow);
 	const allTimeFirst = allTimeFirstShareRows[0];
 	const originalShareDeleted = Boolean(allTimeFirst && allTimeFirst.deletedAt !== null);
 	const oldestActive = activeShareRows[0];
@@ -950,22 +907,7 @@ export async function getResourceDiscussion(input: {
 				avatarAssetKey: row.authorAvatarAssetKey
 			},
 			resource: {
-				id: resourceRow.id,
-				canonicalUrl: resourceRow.canonicalUrl,
-				domain: resourceRow.domain,
-				contentType: resourceRow.contentType,
-				contentTypeLocked: resourceRow.contentTypeLocked,
-				unfurlStatus: resourceRow.unfurlStatus,
-				title: resourceRow.title,
-				description: resourceRow.description,
-				siteName: resourceRow.siteName,
-				providerMeta: resourceRow.providerMeta,
-				thumbnailAssetKey: resourceRow.thumbnailAssetKey,
-				siteIconAssetKey: resourceRow.siteIconAssetKey,
-				thumbnailWidth: resourceRow.thumbnailWidth,
-				thumbnailHeight: resourceRow.thumbnailHeight,
-				likeCount: resourceRow.likeCount,
-				commentCount: resourceRow.commentCount,
+				...cardResource,
 				likedByViewer
 			},
 			sections: sectionsByShareId.get(row.id) ?? [],
@@ -975,22 +917,7 @@ export async function getResourceDiscussion(input: {
 
 	return {
 		resource: {
-			id: resourceRow.id,
-			canonicalUrl: resourceRow.canonicalUrl,
-			domain: resourceRow.domain,
-			contentType: resourceRow.contentType,
-			contentTypeLocked: resourceRow.contentTypeLocked,
-			unfurlStatus: resourceRow.unfurlStatus,
-			title: resourceRow.title,
-			description: resourceRow.description,
-			siteName: resourceRow.siteName,
-			providerMeta: resourceRow.providerMeta,
-			thumbnailAssetKey: resourceRow.thumbnailAssetKey,
-			siteIconAssetKey: resourceRow.siteIconAssetKey,
-			thumbnailWidth: resourceRow.thumbnailWidth,
-			thumbnailHeight: resourceRow.thumbnailHeight,
-			likeCount: resourceRow.likeCount,
-			commentCount: resourceRow.commentCount,
+			...cardResource,
 			likedByViewer,
 			createdAt: resourceRow.createdAt.toISOString()
 		},
