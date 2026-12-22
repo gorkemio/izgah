@@ -5,15 +5,31 @@
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Link2 from '@lucide/svelte/icons/link-2';
+	import MailOpen from '@lucide/svelte/icons/mail-open';
+	import Users from '@lucide/svelte/icons/users';
 	import { onMount } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
 	import type { AdminUserItem } from '#lib/server/admin/service.ts';
+	import StatTile from '#lib/components/admin/StatTile.svelte';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
+	import PopoverPanel from '#lib/components/platform/PopoverPanel.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let busy = $state(false);
+	/** Roles picked in the table and not saved yet. */
+	let pickedRoles = $state<Record<string, string>>({});
+
+	const submitRow: SubmitFunction = () => {
+		busy = true;
+		return async ({ update }) => {
+			await update();
+			busy = false;
+		};
+	};
 
 	type IssuedLinkPayload = {
 		kind: 'invite' | 'password_reset';
@@ -157,7 +173,9 @@
 	});
 
 	function openDisableDialog(user: AdminUserItem, event: MouseEvent) {
-		disableOpener = event.currentTarget as HTMLElement;
+		// The menu is closed by then, so focus goes back to its button.
+		const row = (event.currentTarget as HTMLElement).closest('tr');
+		disableOpener = row?.querySelector<HTMLElement>('.row-menu-trigger') ?? null;
 		disableTarget = user;
 		disableDialogOpen = true;
 	}
@@ -208,35 +226,29 @@
 		</p>
 	</header>
 
-	<section class="kpi-strip" aria-label={t('users.summary')}>
-		<div class="kpi-box">
-			<span class="kpi-label">{t('users.kpiActive')}</span>
-			<div class="kpi-value-row">
-				<span class="kpi-value">{userStats.active}</span>
-				<span class="kpi-sub">
-					{t('users.kpiAdmins', { count: userStats.admins })}{#if userStats.passive > 0}
-						{' '}{t('users.kpiPassive', { count: userStats.passive })}{/if}
-				</span>
-			</div>
-		</div>
-		<div class="kpi-box">
-			<span class="kpi-label">{t('users.kpiPending')}</span>
-			<div class="kpi-value-row">
-				<span class="kpi-value">{userStats.pending}</span>
-				<span class="kpi-sub">
-					{userStats.openInvites > 0
-						? t('users.kpiValid', { count: userStats.openInvites })
-						: t('users.kpiNoInvites')}
-				</span>
-			</div>
-		</div>
-		<div class="kpi-box">
-			<span class="kpi-label">{t('users.kpiShares')}</span>
-			<div class="kpi-value-row">
-				<span class="kpi-value">{userStats.totalShares}</span>
-				<span class="kpi-sub">{t('users.kpiAccounts', { count: data.users.length })}</span>
-			</div>
-		</div>
+	<section class="stat-tiles" aria-label={t('users.summary')}>
+		<StatTile
+			icon={Users}
+			label={t('users.kpiActive')}
+			value={userStats.active}
+			note="{t('users.kpiAdmins', { count: userStats.admins })}{userStats.passive > 0
+				? ` ${t('users.kpiPassive', { count: userStats.passive })}`
+				: ''}"
+		/>
+		<StatTile
+			icon={MailOpen}
+			label={t('users.kpiPending')}
+			value={userStats.pending}
+			note={userStats.openInvites > 0
+				? t('users.kpiValid', { count: userStats.openInvites })
+				: t('users.kpiNoInvites')}
+		/>
+		<StatTile
+			icon={Link2}
+			label={t('users.kpiShares')}
+			value={userStats.totalShares}
+			note={t('users.kpiAccounts', { count: data.users.length })}
+		/>
 	</section>
 
 	{#if form?.success && form?.message}
@@ -251,10 +263,10 @@
 		</div>
 	{/if}
 
-	<section class="panel" aria-labelledby="invite-heading">
-		<div class="panel-head">
+	<section class="form-panel" aria-labelledby="invite-heading">
+		<div>
 			<h2 id="invite-heading">{t('users.inviteTitle')}</h2>
-			<p class="panel-desc">
+			<p class="hint">
 				{t('users.inviteLead')}
 			</p>
 		</div>
@@ -404,13 +416,7 @@
 										method="POST"
 										action="?/changeRole"
 										class="inline-role-form"
-										use:enhance={() => {
-											busy = true;
-											return async ({ update }) => {
-												await update();
-												busy = false;
-											};
-										}}
+										use:enhance={submitRow}
 									>
 										<input type="hidden" name="userId" value={user.id} />
 										<label for="role-{user.id}" class="visually-hidden">
@@ -419,15 +425,18 @@
 										<select
 											id="role-{user.id}"
 											name="role"
-											value={user.role}
+											value={pickedRoles[user.id] ?? user.role}
+											onchange={(event) => (pickedRoles[user.id] = event.currentTarget.value)}
 											class="role-select w-auto pointer-fine:min-h-7 pointer-fine:py-0 pointer-fine:text-[13px]"
 										>
 											<option value="member">{t('role.member')}</option>
 											<option value="admin">{t('role.admin')}</option>
 										</select>
-										<button type="submit" class="btn btn-subtle btn-sm" disabled={busy}>
-											{t('users.saveRole')} <span class="visually-hidden">({user.name})</span>
-										</button>
+										{#if (pickedRoles[user.id] ?? user.role) !== user.role}
+											<button type="submit" class="btn btn-subtle btn-sm" disabled={busy}>
+												{t('users.saveRole')} <span class="visually-hidden">({user.name})</span>
+											</button>
+										{/if}
 									</form>
 								{:else}
 									<span class="passive-role">
@@ -440,84 +449,64 @@
 							</td>
 							<td class="actions-cell">
 								{#if user.isActive}
-									<div class="row-actions">
-										{#if !user.emailVerified && !user.hasPassword}
-											<form
-												method="POST"
-												action="?/regenerateInvite"
-												use:enhance={() => {
-													busy = true;
-													return async ({ update }) => {
-														await update();
-														busy = false;
-													};
-												}}
-											>
-												<input type="hidden" name="userId" value={user.id} />
-												<button type="submit" class="btn btn-ghost btn-sm" disabled={busy}>
-													{t('users.renewInvite')}
-													<span class="visually-hidden">({user.name})</span>
-												</button>
-											</form>
-										{:else}
-											<form
-												method="POST"
-												action="?/resetPassword"
-												use:enhance={() => {
-													busy = true;
-													return async ({ update }) => {
-														await update();
-														busy = false;
-													};
-												}}
-											>
-												<input type="hidden" name="userId" value={user.id} />
-												<button type="submit" class="btn btn-ghost btn-sm" disabled={busy}>
-													{t('users.resetPassword')}
-													<span class="visually-hidden">({user.name})</span>
-												</button>
-											</form>
-										{/if}
-
-										{#if user.avatarAssetKey}
-											<form
-												method="POST"
-												action="?/removeAvatar"
-												use:enhance={() => {
-													busy = true;
-													return async ({ update }) => {
-														await update();
-														busy = false;
-													};
-												}}
-											>
-												<input type="hidden" name="userId" value={user.id} />
-												<button
-													type="submit"
-													class="btn btn-ghost btn-sm"
-													disabled={busy}
-													aria-label={t('admin.avatarRemoveLabel', { name: user.name })}
+									{@const invited = !user.emailVerified && !user.hasPassword}
+									<PopoverPanel
+										triggerLabel={t('users.actionsFor', { name: user.name })}
+										iconOnly
+										triggerClass="row-menu-trigger"
+									>
+										{#snippet trigger()}
+											<Ellipsis class="size-4" aria-hidden="true" />
+										{/snippet}
+										{#snippet children({ close })}
+											<div class="row-menu">
+												<form
+													method="POST"
+													action={invited ? '?/regenerateInvite' : '?/resetPassword'}
+													use:enhance={submitRow}
+													onsubmit={() => close()}
 												>
-													{t('admin.avatarRemove')}
+													<input type="hidden" name="userId" value={user.id} />
+													<button type="submit" disabled={busy}>
+														{invited ? t('users.renewInvite') : t('users.resetPassword')}
+														<span class="visually-hidden">({user.name})</span>
+													</button>
+												</form>
+												{#if user.avatarAssetKey}
+													<form
+														method="POST"
+														action="?/removeAvatar"
+														use:enhance={submitRow}
+														onsubmit={() => close()}
+													>
+														<input type="hidden" name="userId" value={user.id} />
+														<button
+															type="submit"
+															disabled={busy}
+															aria-label={t('admin.avatarRemoveLabel', { name: user.name })}
+														>
+															{t('admin.avatarRemove')}
+														</button>
+													</form>
+												{/if}
+												<button
+													type="button"
+													class="is-danger"
+													disabled={busy}
+													onclick={(event) => {
+														close();
+														openDisableDialog(user, event);
+													}}
+												>
+													{t('users.disable')} <span class="visually-hidden">({user.name})</span>
 												</button>
-											</form>
-										{/if}
-
-										<button
-											type="button"
-											class="btn btn-danger-soft btn-sm"
-											disabled={busy}
-											onclick={(event) => openDisableDialog(user, event)}
-										>
-											{t('users.disable')} <span class="visually-hidden">({user.name})</span>
-										</button>
-									</div>
+											</div>
+										{/snippet}
+									</PopoverPanel>
 								{:else}
-									<div class="row-actions">
-										<span class="disabled-meta">
-											{t('users.disabledAt', { date: formatDate(user.disabledAt) })}
-										</span>
-									</div>
+									<span class="disabled-meta">
+										{t('users.disabledAt', { date: formatDate(user.disabledAt) })}
+									</span>
 								{/if}
 							</td>
 						</tr>
@@ -645,42 +634,6 @@
 </Dialog>
 
 <style>
-	.admin-page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-
-	.panel {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding: 18px 20px;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.panel-head {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-	}
-
-	.panel h2 {
-		margin: 0;
-		font: var(--type-section);
-		letter-spacing: -0.01em;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.panel-desc {
-		margin: 0;
-		font: var(--type-hint);
-		color: var(--muted-foreground);
-	}
-
 	.mono-inline {
 		font: var(--type-meta);
 		font-variant-numeric: tabular-nums;
@@ -692,21 +645,9 @@
 		gap: var(--space-4);
 	}
 
-	.form-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-		gap: var(--space-4);
-	}
-
 	.copy-field-group label {
 		font: var(--type-ui);
 		font-weight: 600;
-	}
-
-	.role-fieldset {
-		margin: 0;
-		padding: 0;
-		border: 0;
 	}
 
 	.role-fieldset legend {
@@ -734,25 +675,6 @@
 	.radio-option input {
 		inline-size: 1rem;
 		block-size: 1rem;
-	}
-
-	.form-actions {
-		display: flex;
-		justify-content: flex-start;
-	}
-
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.table-summary {
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
 	}
 
 	.table-wrapper {
@@ -813,13 +735,6 @@
 		color: var(--muted-foreground);
 	}
 
-	.date-cell {
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
-		white-space: nowrap;
-	}
-
 	.inline-role-form {
 		display: flex;
 		flex-wrap: nowrap;
@@ -832,12 +747,50 @@
 		color: var(--muted-foreground);
 	}
 
-	.row-actions {
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		justify-content: flex-end;
-		gap: var(--space-1);
+	.actions-cell {
+		text-align: end;
+	}
+
+	.actions-cell :global(.row-menu-trigger) {
+		display: inline-grid;
+		place-items: center;
+		inline-size: 32px;
+		block-size: 32px;
+		color: var(--muted-foreground);
+		background: none;
+		border: 0;
+		border-radius: 8px;
+		cursor: pointer;
+	}
+
+	.actions-cell :global(.row-menu-trigger:hover),
+	.row-menu button:hover {
+		color: var(--foreground);
+		background: var(--accent);
+	}
+
+	.row-menu {
+		display: grid;
+		gap: 1px;
+		min-inline-size: 11rem;
+		padding: 4px;
+	}
+
+	.row-menu button {
+		inline-size: 100%;
+		min-block-size: 32px;
+		padding: 0 10px;
+		font: var(--type-ui);
+		color: var(--foreground);
+		text-align: start;
+		background: none;
+		border: 0;
+		border-radius: 6px;
+		cursor: pointer;
+	}
+
+	.row-menu .is-danger {
+		color: var(--destructive);
 	}
 
 	.disabled-meta {
@@ -849,16 +802,24 @@
 
 	@media (pointer: coarse) {
 		.role-select,
-		.radio-option {
+		.radio-option,
+		.row-menu button {
 			min-block-size: 44px;
 		}
 	}
 
 	@container (width < 640px) {
-		.inline-role-form,
-		.row-actions {
+		.inline-role-form {
 			justify-content: flex-start;
 			flex-wrap: wrap;
+		}
+
+		.actions-cell {
+			text-align: start;
+		}
+
+		.actions-cell :global(.row-menu-trigger) {
+			margin-inline-start: -8px;
 		}
 
 		.user-cell {
@@ -869,19 +830,6 @@
 			white-space: normal;
 			overflow-wrap: anywhere;
 		}
-	}
-
-	.dialog-panel {
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.dialog-desc {
-		margin: 0;
-		font: var(--type-body);
-		color: var(--muted-foreground);
 	}
 
 	.copy-field-group {
@@ -924,13 +872,5 @@
 		margin: 0;
 		font: var(--type-hint);
 		color: var(--muted-foreground);
-	}
-
-	.dialog-footer {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: var(--space-2);
-		margin-block-start: var(--space-1);
 	}
 </style>

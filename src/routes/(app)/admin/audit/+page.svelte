@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
+	import Shield from '@lucide/svelte/icons/shield';
+	import SquareTerminal from '@lucide/svelte/icons/square-terminal';
+	import UserRound from '@lucide/svelte/icons/user-round';
+	import type { Component } from 'svelte';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatDateTimeWithSeconds } from '#lib/format/date.ts';
@@ -10,12 +14,21 @@
 
 	const formatDate = formatDateTimeWithSeconds;
 
-	function formatMetadata(meta: Record<string, unknown> | null): string {
-		if (!meta || Object.keys(meta).length === 0) {
-			return '—';
-		}
-		return JSON.stringify(meta);
+	/** Recorded values, readable: one line each instead of JSON. */
+	function details(meta: Record<string, unknown> | null): { key: string; text: string }[] {
+		return Object.entries(meta ?? {}).map(([key, value]) => {
+			if (value === null || value === '') return { key, text: '—' };
+			if (typeof value === 'boolean') return { key, text: value ? t('audit.yes') : t('audit.no') };
+			return { key, text: typeof value === 'string' ? value : JSON.stringify(value) };
+		});
 	}
+
+	/** The first word of an action says what it is about. */
+	const ICONS: Record<string, Component<{ class?: string }>> = {
+		user: UserRound,
+		admin: Shield,
+		cli: SquareTerminal
+	};
 
 	function buildPageHref(cursor: string): string {
 		const params = new URLSearchParams();
@@ -39,35 +52,28 @@
 		</p>
 	</header>
 
-	<section class="panel" aria-labelledby="audit-filter-heading">
-		<h2 id="audit-filter-heading" class="visually-hidden">{t('audit.filterHeading')}</h2>
-		<form method="GET" action="/admin/audit" class="filter-form">
-			<div class="field">
-				<label for="audit-action-filter">{t('audit.actionType')}</label>
-				<select id="audit-action-filter" name="action" value={data.selectedAction ?? ''}>
-					<option value="">{t('common.all')}</option>
-					{#each data.availableActions as actionName (actionName)}
-						<option value={actionName}>
-							{data.actionLabels[actionName] ?? actionName} ({actionName})
-						</option>
-					{/each}
-				</select>
-			</div>
-			<div class="filter-actions">
-				<button type="submit" class="btn btn-primary">{t('audit.filter')}</button>
-				{#if data.selectedAction || data.hasActiveCursor}
-					<a href="/admin/audit" class="btn btn-ghost">{t('audit.clear')}</a>
-				{/if}
-			</div>
-		</form>
-	</section>
-
 	<section class="table-card" aria-labelledby="audit-table-heading">
 		<div class="table-toolbar">
 			<h2 id="audit-table-heading">{t('audit.entries', { count: data.items.length })}</h2>
-			{#if data.selectedAction}
-				<span class="badge">{data.selectedAction}</span>
-			{/if}
+			<form method="GET" action="/admin/audit" class="filter-form">
+				<div class="filter-field">
+					<label for="audit-action-filter">{t('audit.actionType')}</label>
+					<select id="audit-action-filter" name="action" value={data.selectedAction ?? ''}>
+						<option value="">{t('common.all')}</option>
+						{#each data.availableActions as actionName (actionName)}
+							<option value={actionName}>
+								{data.actionLabels[actionName] ?? actionName} ({actionName})
+							</option>
+						{/each}
+					</select>
+				</div>
+				<div class="filter-actions">
+					<button type="submit" class="btn btn-outline btn-sm">{t('audit.filter')}</button>
+					{#if data.selectedAction || data.hasActiveCursor}
+						<a href="/admin/audit" class="btn btn-ghost btn-sm">{t('audit.clear')}</a>
+					{/if}
+				</div>
+			</form>
 		</div>
 
 		{#if data.items.length === 0}
@@ -94,34 +100,47 @@
 					</thead>
 					<tbody>
 						{#each data.items as item (item.id)}
+							{@const Icon = ICONS[item.action.split('.')[0]] ?? ScrollText}
 							<tr>
 								<th scope="row" class="date-cell">
 									<time datetime={item.createdAt}>{formatDate(item.createdAt)}</time>
 								</th>
 								<td class="action-cell">
-									<div class="action-stack">
-										<span class="action-label">{item.actionLabel}</span>
-										<code class="action-code">{item.action}</code>
+									<div class="action">
+										<span class="action-icon" aria-hidden="true"><Icon class="size-3.5" /></span>
+										<div class="stack">
+											<span class="action-label">{item.actionLabel}</span>
+											<code class="action-code">{item.action}</code>
+										</div>
 									</div>
 								</td>
 								<td class="actor-cell">
-									{#if item.actorName}
-										<span class="actor-name">{item.actorName}</span>
-										{#if item.actorEmail}
+									<div class="stack">
+										<span class="actor-name">{item.actorName ?? t('audit.system')}</span>
+										{#if item.actorName && item.actorEmail}
 											<span class="sub-meta actor-email">{item.actorEmail}</span>
 										{/if}
-									{:else}
-										<span class="actor-name">{t('audit.system')}</span>
-									{/if}
+									</div>
 								</td>
 								<td class="target-cell">
-									<code class="target-code">{item.targetType}</code>
-									{#if item.targetId}
-										<span class="sub-meta target-id">{item.targetId}</span>
-									{/if}
+									<div class="stack">
+										<code class="target-code">{item.targetType}</code>
+										{#if item.targetId}
+											<span class="sub-meta target-id">{item.targetId}</span>
+										{/if}
+									</div>
 								</td>
 								<td class="meta-cell">
-									<code class="meta-json">{formatMetadata(item.metadata)}</code>
+									<div class="stack">
+										{#each details(item.metadata) as detail (detail.key)}
+											<span class="detail">
+												<code>{detail.key}</code>
+												{detail.text}
+											</span>
+										{:else}
+											—
+										{/each}
+									</div>
 								</td>
 							</tr>
 						{/each}
@@ -155,44 +174,36 @@
 </div>
 
 <style>
-	.admin-page {
+	.filter-form,
+	.filter-field {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-
-	.panel {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding: 18px 20px;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
 
 	.filter-form {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-3);
+		min-inline-size: 0;
 	}
 
-	.filter-form .field {
-		flex: 1 1 16rem;
+	.filter-field {
+		flex-wrap: nowrap;
+		min-inline-size: 0;
 	}
 
-	.filter-actions,
-	.pagination-row {
+	.filter-field label {
+		flex: none;
+		font: var(--type-hint);
+		color: var(--muted-foreground);
+	}
+
+	.filter-field select {
+		inline-size: auto;
+		min-inline-size: 0;
+		max-inline-size: 18rem;
+	}
+
+	.filter-actions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
@@ -204,17 +215,26 @@
 		--table-stack-align: start;
 	}
 
-	.date-cell {
-		white-space: nowrap;
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
+	.action {
+		display: flex;
+		gap: 10px;
 	}
 
-	.action-stack {
-		display: flex;
-		flex-direction: column;
+	.action-icon {
+		flex: none;
+		display: grid;
+		place-items: center;
+		inline-size: 28px;
+		block-size: 28px;
+		color: var(--muted-foreground);
+		background: var(--muted);
+		border-radius: 8px;
+	}
+
+	.stack {
+		display: grid;
 		gap: 2px;
+		min-inline-size: 0;
 	}
 
 	.action-label {
@@ -227,25 +247,16 @@
 	.target-code {
 		font: var(--type-micro);
 		font-variant-numeric: tabular-nums;
-	}
-
-	.action-code {
-		color: var(--muted-foreground);
-	}
-
-	.target-code {
 		color: var(--muted-foreground);
 	}
 
 	.actor-name {
-		display: block;
 		font: var(--type-ui);
 		font-weight: 500;
 		color: var(--foreground);
 	}
 
 	.sub-meta {
-		display: block;
 		color: var(--muted-foreground);
 	}
 
@@ -264,16 +275,20 @@
 		overflow-wrap: anywhere;
 	}
 
-	.meta-json {
-		display: block;
+	.meta-cell {
+		font: var(--type-hint);
+	}
+
+	.detail {
+		max-inline-size: 20rem;
+		overflow-wrap: anywhere;
+	}
+
+	.detail code {
+		margin-inline-end: 4px;
 		font-family: var(--font-mono);
 		font-size: 0.75rem;
-		line-height: 1.45;
-		font-variant-numeric: tabular-nums;
 		color: var(--muted-foreground);
-		max-inline-size: 22rem;
-		word-break: normal;
-		overflow-wrap: anywhere;
 	}
 
 	@container (width < 640px) {
@@ -282,7 +297,7 @@
 		}
 
 		.target-id,
-		.meta-json {
+		.detail {
 			max-inline-size: none;
 		}
 	}

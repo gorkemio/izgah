@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { EmptyState } from '#lib/components/ui/empty/index.ts';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import Clock from '@lucide/svelte/icons/clock';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import StatTile from '#lib/components/admin/StatTile.svelte';
 	import { cssText, t } from '#lib/i18n/index.ts';
 	import { pageTitle } from '#lib/instance.ts';
 	import { formatWhen } from '#lib/format/date.ts';
@@ -38,23 +42,16 @@
 		</div>
 	{/if}
 
-	<section class="kpi-strip kpi-strip-4" aria-label={t('jobs.summary')}>
-		<article class="kpi-box">
-			<h2>{t('jobs.queued')}</h2>
-			<p class="kpi-value">{data.summary.queued}</p>
-		</article>
-		<article class="kpi-box">
-			<h2>{t('jobs.running')}</h2>
-			<p class="kpi-value">{data.summary.running}</p>
-		</article>
-		<article class="kpi-box">
-			<h2>{t('jobs.done')}</h2>
-			<p class="kpi-value">{data.summary.completed}</p>
-		</article>
-		<article class="kpi-box" class:has-dead={data.summary.dead > 0}>
-			<h2>{t('jobs.dead')}</h2>
-			<p class="kpi-value">{data.summary.dead}</p>
-		</article>
+	<section class="stat-tiles" aria-label={t('jobs.summary')}>
+		<StatTile icon={Clock} label={t('jobs.queued')} value={data.summary.queued} />
+		<StatTile icon={LoaderCircle} label={t('jobs.running')} value={data.summary.running} />
+		<StatTile icon={CircleCheck} label={t('jobs.done')} value={data.summary.completed} />
+		<StatTile
+			icon={TriangleAlert}
+			label={t('jobs.dead')}
+			value={data.summary.dead}
+			alert={data.summary.dead > 0}
+		/>
 	</section>
 
 	<section class="table-card" aria-labelledby="dead-jobs-heading">
@@ -152,32 +149,6 @@
 </div>
 
 <style>
-	.admin-page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-
-	.kpi-box.has-dead {
-		color: var(--destructive);
-	}
-
-	.kpi-box.has-dead h2 {
-		color: var(--destructive);
-	}
-
-	.kpi-box.has-dead .kpi-value {
-		color: var(--destructive);
-	}
-
-	.table-card {
-		overflow: hidden;
-		background: var(--card);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		box-shadow: var(--elevation-sm);
-	}
-
 	.responsive-jobs-table {
 		--table-cell-align: top;
 	}
@@ -212,18 +183,6 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.row-actions {
-		display: flex;
-		justify-content: flex-end;
-	}
-
-	.date-cell {
-		font: var(--type-meta);
-		font-variant-numeric: tabular-nums;
-		color: var(--muted-foreground);
-		white-space: nowrap;
-	}
-
 	.error-code {
 		align-self: flex-start;
 		display: inline-flex;
@@ -242,11 +201,5 @@
 	.error-detail {
 		font: var(--type-hint);
 		color: var(--muted-foreground);
-	}
-
-	@container (width < 640px) {
-		.row-actions {
-			justify-content: flex-start;
-		}
 	}
 </style>

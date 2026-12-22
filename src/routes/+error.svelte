@@ -10,7 +10,7 @@
 
 <main
 	id="main-content"
-	class="error-page grid min-h-dvh content-center justify-items-center gap-6 px-[var(--gutter)] py-8"
+	class="error-page grid min-h-dvh content-center justify-center gap-6 px-[var(--gutter)] py-8"
 >
 	<a
 		href="/"
