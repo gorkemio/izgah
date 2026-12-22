@@ -41,6 +41,18 @@
 		0 16px 36px -10px rgb(24 24 27 / 0.06);
 }
 
+:root {
+	--tone-1: #4e5ba6;
+	--tone-2: #7b4f9e;
+	--tone-3: #a24a5f;
+	--tone-4: #94562a;
+	--tone-5: #6d6a2c;
+	--tone-6: #2f7556;
+	--tone-7: #2b6a80;
+	--tone-8: #585f6c;
+	--on-tone: #ffffff;
+}
+
 @media (prefers-color-scheme: dark) {
 	:root {
 		--color-bg: #09090b;

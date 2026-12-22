@@ -192,8 +192,19 @@ export function standaloneRoles(tokens: KunyeTokens, scheme: Scheme, name: Palet
 	};
 }
 
+function toneDeclarations(tokens: KunyeTokens): string[] {
+	return Object.entries(tokens.v5.avatars).map(
+		([name, value]) =>
+			`\t--${name === 'avatar-foreground' ? 'on-tone' : name.replace('avatar', 'tone')}: ${value};`
+	);
+}
+
 /** Extension and site: semantic --color-* names switched by prefers-color-scheme / -contrast. */
-export function renderStandalonePalette(tokens: KunyeTokens, purpose: string): string {
+export function renderStandalonePalette(
+	tokens: KunyeTokens,
+	purpose: string,
+	{ tones = false } = {}
+): string {
 	const semantic = (scheme: Scheme, name: PaletteName, indent: string) => {
 		const roles = standaloneRoles(tokens, scheme, name);
 		return [
@@ -209,6 +220,8 @@ export function renderStandalonePalette(tokens: KunyeTokens, purpose: string): s
 		HEADER(purpose),
 		rule([':root'], semantic('light', 'default', '\t'), ''),
 		'',
+		// The members' tones colour the site's tiles; they are the same in every scheme.
+		...(tones ? [rule([':root'], toneDeclarations(tokens), ''), ''] : []),
 		media('(prefers-color-scheme: dark)', 'dark', 'default'),
 		'',
 		media('(prefers-contrast: more)', 'light', 'contrast'),
@@ -228,7 +241,8 @@ export function renderAll(tokens: KunyeTokens): Record<keyof typeof OUTPUTS, str
 		),
 		site: renderStandalonePalette(
 			tokens,
-			'UI v5 palettes for izgah.com: it follows the system theme and contrast.'
+			'UI v5 palettes for izgah.com: it follows the system theme and contrast.',
+			{ tones: true }
 		)
 	};
 }
