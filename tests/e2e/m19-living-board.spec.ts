@@ -119,7 +119,8 @@ async function seedBoard(context: BrowserContext): Promise<void> {
 async function openHome(page: Page, width: number, height: number): Promise<void> {
 	await page.setViewportSize({ width, height });
 	await page.goto('/');
-	await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
+	// Playwright scrolls the page while it waits for a control that still moves with the entrance.
+	await expect(page.locator('html[data-entered]')).toHaveCount(1);
 }
 
 test.describe('Living board (docs/designs/izgah-ui-v6.md §18)', () => {
@@ -157,6 +158,14 @@ test.describe('Living board (docs/designs/izgah-ui-v6.md §18)', () => {
 		await expect(current).toHaveAccessibleName('3 / 3');
 		await page.keyboard.press('ArrowLeft');
 		await expect(current).toHaveAccessibleName('2 / 3');
+
+		// Back from a pick's page finds the deck at that pick.
+		await page.waitForTimeout(500);
+		await deck.locator('.deck-slide.is-active .deck-cover a').click();
+		await expect(page.locator('#main-content h1')).toHaveText('Pano yazısı 1');
+		await page.goBack();
+		await expect(current).toHaveAccessibleName('2 / 3');
+		await expect(deck.getByText('Seçki notu 1')).toBeInViewport();
 	});
 
 	test('a day of the week leads to its heading in the feed', async ({ page, context }) => {
