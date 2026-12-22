@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
+	listNotifications,
 	listUnreadNotifications,
 	markNotificationsRead
 } from '#lib/server/interactions/service.ts';
@@ -13,7 +14,12 @@ function markReadBodySchema() {
 	return z
 		.object({
 			notificationIds: z.array(z.string().trim().min(1)).max(100).optional(),
-			markAll: z.boolean().optional()
+			markAll: z.boolean().optional(),
+			/** With `markAll`: the time of the newest notification the panel showed. */
+			upTo: z.iso
+				.datetime()
+				.transform((value) => new Date(value))
+				.optional()
 		})
 		.refine(
 			(data) =>
@@ -38,13 +44,20 @@ function unauthorizedCookieResponse(requestId: string) {
 	);
 }
 
-export const GET: RequestHandler = async ({ locals }) => {
+/** What the panel shows: read ones too, so it still says something after they were seen. */
+const PANEL_LIMIT = 30;
+
+/** Unread notifications for the badge, or with `?scope=all` the newest of all for the panel. */
+export const GET: RequestHandler = async ({ locals, url }) => {
 	if (!locals.user || locals.authChannel !== 'cookie') {
 		return unauthorizedCookieResponse(locals.requestId);
 	}
 
 	try {
-		const result = await listUnreadNotifications(locals.user.id);
+		const result =
+			url.searchParams.get('scope') === 'all'
+				? await listNotifications(locals.user.id, { unreadOnly: false, limit: PANEL_LIMIT })
+				: await listUnreadNotifications(locals.user.id);
 		return json(result, {
 			headers: {
 				'Cache-Control': 'private, no-store'

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import {
 	iconAssets,
 	iconAssetJoinOn,
@@ -84,7 +84,10 @@ export interface NotificationFeedItem {
 	id: string;
 	kind: NotificationKind;
 	message: string;
+	actorId: string;
 	actorName: string;
+	actorAvatarAssetKey: string | null;
+	isUnread: boolean;
 	resourceId: string;
 	resourceTitle: string | null;
 	resourceDomain: string;
@@ -662,12 +665,10 @@ async function countUnreadNotifications(
 	return Number(row?.value ?? 0);
 }
 
-/**
- * Lists unread notifications for a user along with the total unread count.
- */
-export async function listUnreadNotifications(
+/** The newest notifications of a user, all or only the unread ones, with the unread count. */
+export async function listNotifications(
 	userId: string,
-	limit = DEFAULT_NOTIFICATIONS_LIMIT
+	{ unreadOnly, limit }: { unreadOnly: boolean; limit: number }
 ): Promise<NotificationListResult> {
 	const [unreadCount, rows] = await Promise.all([
 		countUnreadNotifications(userId),
@@ -675,7 +676,10 @@ export async function listUnreadNotifications(
 			.select({
 				id: notifications.id,
 				kind: notifications.kind,
+				actorId: users.id,
 				actorName: users.name,
+				actorAvatarAssetKey: users.avatarAssetKey,
+				readAt: notifications.readAt,
 				resourceId: notifications.resourceId,
 				resourceTitle: canonicalResources.title,
 				resourceDomain: canonicalResources.domain,
@@ -688,7 +692,7 @@ export async function listUnreadNotifications(
 			.where(
 				and(
 					eq(notifications.recipientUserId, userId),
-					isNull(notifications.readAt),
+					unreadOnly ? isNull(notifications.readAt) : undefined,
 					activeShareExistsSql(notifications.resourceId),
 					commentStillVisibleSql(notifications.commentId)
 				)
@@ -699,26 +703,30 @@ export async function listUnreadNotifications(
 
 	return {
 		unreadCount,
-		notifications: rows.map((row) => ({
-			id: row.id,
-			kind: row.kind,
+		notifications: rows.map(({ readAt, createdAt, ...row }) => ({
+			...row,
+			isUnread: readAt === null,
 			message: formatNotificationMessage(row.kind, row.actorName),
-			actorName: row.actorName,
-			resourceId: row.resourceId,
-			resourceTitle: row.resourceTitle,
-			resourceDomain: row.resourceDomain,
-			commentId: row.commentId,
-			createdAt: row.createdAt.toISOString()
+			createdAt: createdAt.toISOString()
 		}))
 	};
 }
 
+/** The unread notifications of a user, newest first, with their total. */
+export function listUnreadNotifications(
+	userId: string,
+	limit = DEFAULT_NOTIFICATIONS_LIMIT
+): Promise<NotificationListResult> {
+	return listNotifications(userId, { unreadOnly: true, limit });
+}
+
 /**
- * Marks specific unread notifications or all unread notifications for the user as read.
+ * Marks specific unread notifications or all of them as read. With `upTo` (the time of the newest one
+ * the user has seen) `markAll` leaves what arrived after it unread.
  */
 export async function markNotificationsRead(
 	userId: string,
-	options: { notificationIds?: string[]; markAll?: boolean }
+	options: { notificationIds?: string[]; markAll?: boolean; upTo?: Date }
 ): Promise<MarkNotificationsReadResult> {
 	const uniqueIds = Array.from(
 		new Set((options.notificationIds ?? []).map((id) => id.trim()).filter(Boolean))
@@ -731,7 +739,16 @@ export async function markNotificationsRead(
 		const updatedRows = await db
 			.update(notifications)
 			.set({ readAt: now })
-			.where(and(eq(notifications.recipientUserId, userId), isNull(notifications.readAt)))
+			.where(
+				and(
+					eq(notifications.recipientUserId, userId),
+					isNull(notifications.readAt),
+					// The client knows the time to the millisecond, the row to the microsecond.
+					options.upTo
+						? lt(notifications.createdAt, new Date(options.upTo.getTime() + 1))
+						: undefined
+				)
+			)
 			.returning({ id: notifications.id });
 		updatedCount = updatedRows.length;
 	} else if (uniqueIds.length > 0) {

@@ -690,9 +690,48 @@ describe('Milestone M6 — Shared likes, flat comments, bilingual search, and ta
 			};
 			expect(markOneJson).toEqual({ updatedCount: 1, unreadCount: 2 });
 
+			// The panel lists read ones too, with who did it.
+			const allGet = await dispatchNotificationsEndpoint({
+				url: 'http://localhost:3000/api/internal/notifications?scope=all',
+				method: 'GET',
+				headers: { Cookie: sharer.cookie }
+			});
+			const allJson = (await allGet.json()) as {
+				unreadCount: number;
+				notifications: Array<{
+					id: string;
+					isUnread: boolean;
+					actorId: string;
+					actorAvatarAssetKey: string | null;
+					createdAt: string;
+				}>;
+			};
+			expect(allJson.unreadCount).toBe(2);
+			expect(allJson.notifications.map((n) => n.isUnread)).toEqual([false, true, true]);
+			expect(allJson.notifications.every((n) => n.actorId && n.actorId !== sharer.user.id)).toBe(
+				true
+			);
+
+			// What the panel has not shown stays unread: only the oldest was seen here.
+			const upTo = allJson.notifications.at(-1)!.createdAt;
+			const markSeenRes = await dispatchNotificationsEndpoint({
+				url: 'http://localhost:3000/api/internal/notifications',
+				method: 'POST',
+				headers: { Cookie: sharer.cookie, Origin: 'http://localhost:3000' },
+				jsonBody: { markAll: true, upTo }
+			});
+			expect(await markSeenRes.json()).toEqual({ updatedCount: 1, unreadCount: 1 });
+			const badTime = await dispatchNotificationsEndpoint({
+				url: 'http://localhost:3000/api/internal/notifications',
+				method: 'POST',
+				headers: { Cookie: sharer.cookie, Origin: 'http://localhost:3000' },
+				jsonBody: { markAll: true, upTo: 'yesterday' }
+			});
+			expect(badTime.status).toBe(422);
+
 			// Mark all remaining as read
 			const markAllRes = await markNotificationsRead(sharer.user.id, { markAll: true });
-			expect(markAllRes).toEqual({ updatedCount: 2, unreadCount: 0 });
+			expect(markAllRes).toEqual({ updatedCount: 1, unreadCount: 0 });
 		});
 	});
 
