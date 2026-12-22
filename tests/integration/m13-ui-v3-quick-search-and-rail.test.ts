@@ -24,9 +24,12 @@ import { getFeedRailSummary } from '../../src/lib/server/feed/rail-summary';
 import { countSharesBySection } from '../../src/lib/server/sections/service';
 import { resetSearchLogDedupe, searchResources } from '../../src/lib/server/search/service';
 import { GET as quickSearchGet } from '../../src/routes/api/internal/search/quick/+server';
+import { GET as popularSitesGet } from '../../src/routes/api/internal/search/sites/+server';
 import { closeTestDb, migrateTestDb, resetTestDb, testDb } from '../setup/db';
 
 async function callQuickSearch(options: {
+	/** The popular sites of the empty palette instead of a search. */
+	sites?: boolean;
 	query?: string;
 	viewerId: string | null;
 	authChannel?: 'cookie' | 'api_key' | null;
@@ -59,7 +62,9 @@ async function callQuickSearch(options: {
 		}
 	} as unknown as RequestEvent;
 
-	const response = await quickSearchGet(event as Parameters<typeof quickSearchGet>[0]);
+	const response = options.sites
+		? await popularSitesGet(event as Parameters<typeof popularSitesGet>[0])
+		: await quickSearchGet(event as Parameters<typeof quickSearchGet>[0]);
 	return {
 		status: response.status,
 		cacheControl: response.headers.get('cache-control'),
@@ -85,18 +90,20 @@ async function seedResourceAndShare(options: {
 	authorId: string;
 	slug: string;
 	title: string;
+	domain?: string;
 	likeCount?: number;
 	isFeedVisible?: boolean;
 	sectionId?: string;
 	deleted?: boolean;
 	createdAtExpr?: ReturnType<typeof sql>;
 }) {
-	const url = `https://studio.example/${options.slug}`;
+	const domain = options.domain ?? 'studio.example';
+	const url = `https://${domain}/${options.slug}`;
 	const [resource] = await testDb
 		.insert(canonicalResources)
 		.values({
 			canonicalUrl: url,
-			domain: 'studio.example',
+			domain,
 			unfurlStatus: 'ready',
 			title: options.title,
 			likeCount: options.likeCount ?? 0
@@ -141,6 +148,39 @@ describe('UI v3 integration — GET /api/internal/search/quick & getFeedRailSumm
 	afterAll(async () => {
 		await closeDb();
 		await closeTestDb();
+	});
+
+	describe('GET /api/internal/search/sites (izgah-ui-v6.md §7)', () => {
+		it('counts the visible links of every site, most first, for signed-in members only', async () => {
+			const viewer = await seedUser({ name: 'Site Üyesi', email: 'site@izgah.test' });
+			const share = (slug: string, domain: string, rest = {}) =>
+				seedResourceAndShare({ authorId: viewer.id, slug, title: slug, domain, ...rest });
+			await share('a1', 'az.example');
+			await share('c1', 'cok.example');
+			await share('c2', 'cok.example');
+			await share('silinen', 'silinen.example', { deleted: true });
+			const [section] = await testDb
+				.insert(sections)
+				.values({ slug: 'sessiz', name: 'Sessiz', createdById: viewer.id })
+				.returning({ id: sections.id });
+			await share('sessiz', 'sessiz.example', { isFeedVisible: false, sectionId: section.id });
+
+			const answer = await callQuickSearch({ sites: true, viewerId: viewer.id });
+			expect(answer.status).toBe(200);
+			expect(answer.cacheControl).toBe('private, no-store');
+			expect(answer.body.sites).toEqual([
+				{ domain: 'cok.example', iconKey: null, count: 2 },
+				{ domain: 'az.example', iconKey: null, count: 1 }
+			]);
+
+			expect((await callQuickSearch({ sites: true, viewerId: null })).status).toBe(401);
+			const crossSite = await callQuickSearch({
+				sites: true,
+				viewerId: viewer.id,
+				headers: { 'sec-fetch-site': 'cross-site' }
+			});
+			expect(crossSite.status).toBe(403);
+		});
 	});
 
 	describe('GET /api/internal/search/quick and search_logs discipline', () => {

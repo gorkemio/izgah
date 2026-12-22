@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { checkQuickSearchRateLimit } from '#lib/server/auth/rate-limit.ts';
+import { isSameOriginRequest } from '#lib/server/http/same-origin.ts';
 import { searchResources } from '#lib/server/search/service.ts';
 import type { RequestHandler } from './$types';
 import { t } from '#lib/i18n/index.ts';
@@ -20,26 +21,12 @@ function errorResponse(
 	);
 }
 
-function isSameOriginRequest(request: Request, url: URL): boolean {
-	const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
-	if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
-		return false;
-	}
-
-	const origin = request.headers.get('origin')?.trim();
-	if (origin && origin !== url.origin) {
-		return false;
-	}
-
-	return true;
-}
-
 /**
  * Typeahead archive search for the ⌘K command palette (docs/designs/izgah-ui-v3.md §7.3).
  * Uses `recordLog: false` so keystroke queries never pollute `search_logs`.
  */
 export const GET: RequestHandler = async ({ locals, request, url }) => {
-	if (!isSameOriginRequest(request, url)) {
+	if (!isSameOriginRequest({ request, url })) {
 		return errorResponse(403, 'FORBIDDEN', t('api.crossOrigin'), locals.requestId);
 	}
 
