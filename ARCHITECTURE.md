@@ -43,8 +43,11 @@ Trigger-maintained `tsvector` columns combine the `simple`, `english` and `turki
 
 ## UI
 
-- Svelte 5 runes with the UI v5 "Fener" toolkit ([izgah-ui-v5.md](./docs/designs/izgah-ui-v5.md)): shadcn-svelte components copied into [`src/lib/components/ui`](./src/lib/components/ui) on Bits UI, Tailwind CSS v4 utilities, `@lucide/svelte` icons and Svelte's own motion APIs ([`src/lib/motion`](./src/lib/motion)). Native `<dialog>` for confirmations and the reading pane, View Transitions and container queries stay.
-- One neutral near-black/off-white look with hairline borders, light and dark, the Jade theme by default and the Geist typeface. Colours for the app, the extensions and izgah.com come from one source, [`tokens/izgah.json`](./tokens/izgah.json) (`pnpm tokens` writes the palette CSS); [`src/lib/styles/tokens.css`](./src/lib/styles/tokens.css) resolves them into shadcn-style semantic roles with `light-dark()`, and [`theme.css`](./src/lib/styles/theme.css) maps those roles to Tailwind utilities. A cookie-backed "Reduced" effect level (also forced by reduced motion, reduced transparency, high contrast and forced colours) turns animation off.
+- Svelte 5 runes with the UI v5 "Fener" toolkit ([izgah-ui-v5.md](./docs/designs/izgah-ui-v5.md)), amended by v6 "Çini" ([izgah-ui-v6.md](./docs/designs/izgah-ui-v6.md)): shadcn-svelte components copied into [`src/lib/components/ui`](./src/lib/components/ui) on Bits UI, Tailwind CSS v4 utilities, and `@lucide/svelte` icons. Native `<dialog>` for confirmations and the reading pane, View Transitions and container queries stay.
+- Motion comes from the platform first, then from Svelte's own APIs. The React-free parts of the `motion` package drive only the springs that follow the pointer ([`src/lib/motion/springs.ts`](./src/lib/motion/springs.ts)), in a chunk of their own that loads once the page is idle. `pnpm size` holds the feed route, that chunk and the CSS to their budgets.
+- The home page is a living board ([`src/lib/components/home`](./src/lib/components/home)) around the feed, fed by one summary ([`feed/rail-summary.ts`](./src/lib/server/feed/rail-summary.ts)); container queries decide which columns fit.
+- Colour comes from the content: the media pipeline stores each picture's own accent, `--tint` carries it, and every use sets its own lightness per scheme. A link without a usable picture gets a tile pattern derived from its host ([`feed/cini.ts`](./src/lib/feed/cini.ts)).
+- The interface around the content stays neutral, light and dark, with hairline borders, one jade accent and the Geist typeface. Colours for the app, the extensions and izgah.com come from one source, [`tokens/izgah.json`](./tokens/izgah.json) (`pnpm tokens` writes the palette CSS); [`src/lib/styles/tokens.css`](./src/lib/styles/tokens.css) resolves them into shadcn-style semantic roles with `light-dark()`, and [`theme.css`](./src/lib/styles/theme.css) maps those roles to Tailwind utilities. A cookie-backed "Reduced" effect level (also forced by reduced motion, reduced transparency, high contrast and forced colours) turns animation off.
 - Site icons and profile photos are stored like thumbnails: re-encoded WebP files in the content-addressed media store, served by `/media/thumbnails/*` to signed-in members only.
 - i18n in [`src/lib/i18n`](./src/lib/i18n): typed message catalogs (`en` is the source), resolved per request.
 
@@ -54,4 +57,4 @@ Trigger-maintained `tsvector` columns combine the `simple`, `english` and `turki
 
 ## Design documents
 
-Approved designs are in [`docs/designs/`](./docs/designs), indexed in [SITEMAP.md](./docs/designs/SITEMAP.md). Start with `izgah-core.md`, then `izgah-ui-v5.md`, `izgah-i18n-oss.md` and `izgah-roadmap.md`.
+Approved designs are in [`docs/designs/`](./docs/designs), indexed in [SITEMAP.md](./docs/designs/SITEMAP.md). Start with `izgah-core.md`, then `izgah-ui-v5.md` and `izgah-ui-v6.md`, `izgah-i18n-oss.md` and `izgah-roadmap.md`.

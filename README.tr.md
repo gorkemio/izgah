@@ -9,21 +9,23 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/feed-tr-dark.png">
-  <img alt="İzgah akışı: bölümlerin listelendiği bir kenar çubuğu ve dün paylaşılan bağlantılar; her birinde üyenin avatarı ve notu, site, başlık, açıklama ve önizleme görseliyle bir bağlantı kartı, bölüm etiketleri, yorumlar ve beğeniler." src="./docs/images/feed-tr-light.png">
+  <img alt="İzgah ana sayfası: akışın üstünde kapaklardan oluşan kuratör seçkisi ve haftanın bağlantıları, yanında bugünün sayıları, popüler bağlantılar ve aktif üyeler; akışta kapağı, notu, bölümleri, yorumları ve beğenileriyle kayıtlar." src="./docs/images/feed-tr-light.png">
 </picture>
 
 > [izgah.com](https://izgah.com/tr/) yalnızca projeyi tanıtır; orada bir İzgah örneği **çalışmaz**. Her ekip İzgah'ı kendi sunucusunda ve alan adında çalıştırır.
 
 ## Özellikler
 
-- **Akış** — paylaşılan bağlantılar, en yenisi üstte, günlere ayrılmış. Her girdide üyenin avatarı ve notu, ardından sitenin simgesi, başlık, açıklama ve önizleme görseliyle bir bağlantı kartı, bölümleri, yorumları ve beğenileri görünür. Yeni paylaşımlar duyurulur, imlecinizin altına kendiliğinden eklenmez; silinen bir paylaşım birkaç saniye içinde geri alınabilir.
+- **Ana sayfa** — son kuratör seçkileri, haftanın ritmi, bugünün sayıları, popüler bağlantılar ve aktif üyeler akışın çevresinde durur.
+- **Akış** — paylaşılan bağlantılar, en yenisi üstte, günlere ayrılmış. Her girdide bağlantının kendi kapağı ve rengi, üyenin notu, bölümleri, yorumları ve beğenileri görünür; görseli olmayan bağlantı kendine ait bir çini deseni alır. Yeni paylaşımlar duyurulur, imlecinizin altına kendiliğinden eklenmez; silinen bir paylaşım birkaç saniye içinde geri alınabilir.
 - **Bir bağlantı, bir tartışma** — bağlantılar kanonik adreslerine göre tekilleştirilir; aynı bağlantı ikinci kez paylaşıldığında yeni bir tartışma açılmaz, mevcut tartışmaya katılır.
-- **Bölümler** — yöneticilerin yönettiği konular. Bir bağlantı birden fazla bölümde olabilir; yöneticiler akışa düşürmeden "sessiz" başvuru bağlantıları ekleyebilir.
+- **Bölümler** — yöneticilerin yönettiği, her biri kendi rengi ve simgesi olan konular. Bir bağlantı birden fazla bölümde olabilir; yöneticiler akışa düşürmeden "sessiz" başvuru bağlantıları ekleyebilir.
+- **Kuratör seçkileri** — yöneticiler en iyi buluntuları bir notla öne çıkarır; seçkiler sayfası bir dergi sayısı gibi okunur.
 - **Arama** — başlık, açıklama, not ve URL parçalarında Türkçe ve İngilizce tam metin arama, `⌘K` / `Ctrl+K` komut paleti ve `j` / `k` ile klavyeden gezinme.
 - **Akıllı ekleme** — notta `#bölüm` yazmak bağlantıyı o bölüme koyar; bölümler ekibin geçmişine göre önerilir. Yöneticiler isteğe bağlı olarak OpenRouter, Anthropic, OpenAI, Gemini ya da yerel, OpenAI uyumlu bir modeli bağlayıp kısa özet, arama anahtar kelimesi ve bölüm önerisi alabilir. Yapay zekâ, yapılandırılana kadar kapalıdır.
 - **Bağlantı önizlemeleri** — SSRF korumalı, süreç içi bir işçi başlık, açıklama ve kapak görsellerini çeker; küçültülmüş WebP görselleri yerelde saklar.
 - **Tarayıcı eklentileri** — Chrome, Firefox ve Safari eklentileri açık sekmeyi ya da sağ tıklanan bağlantıyı kişisel API anahtarıyla paylaşır.
-- **Sunucuda çizilir, hızlı açılır** — her sayfa sunucuda oluşturulur, her değişiklik sunucudaki bir form işleminden geçer. JavaScript gereklidir; arayüz bunun üzerine hareket ekler, efektleri azaltan bir ayar da vardır.
+- **Sunucuda çizilir, hızlı açılır** — her sayfa sunucuda oluşturulur, her değişiklik sunucudaki bir form işleminden geçer. JavaScript gereklidir; arayüz bunun üzerine hareket ekler (imlece doğru eğilen kapaklar, birbirine akan sayfalar), efektleri azaltan bir ayar da vardır.
 - **Profil fotoğrafları** — üyeler fotoğraf yükleyebilir (sunucuda yeniden kodlanır, üst verisi silinir); fotoğrafı olmayanlar kendi renklerinde baş harfleriyle görünür.
 - **Baştan erişilebilir** — açık ve koyu tema, her biri standart ve yüksek kontrast paletle; hepsi WCAG 2.2 AA (yüksek kontrastta AAA). Açtığınız bağlantılar tarayıcının kendi `:visited` geçmişiyle solar; sunucu hiçbir şey kaydetmez.
 - **İngilizce ve Türkçe** — her üye dilini seçer; varsayılanı örnek belirler.
@@ -31,7 +33,7 @@
 
 <table>
   <tr>
-    <td width="58%"><picture><source media="(prefers-color-scheme: dark)" srcset="./site/assets/shots/resource-tr-dark.webp"><img alt="Bir bağlantının sayfası: kapak görseli, beğeniler, paylaşım geçmişi ve tartışma." src="./site/assets/shots/resource-tr-light.webp"></picture></td>
+    <td width="58%"><picture><source media="(prefers-color-scheme: dark)" srcset="./site/assets/shots/resource-tr-dark.webp"><img alt="Bir bağlantının sayfası: bağlantının kendi renginde bir zeminde kapağı, beğeniler, tartışma ve paylaşım geçmişi." src="./site/assets/shots/resource-tr-light.webp"></picture></td>
     <td width="42%"><picture><source media="(prefers-color-scheme: dark)" srcset="./site/assets/shots/palette-tr-dark.webp"><img alt="Komut paleti css için arama yapıyor; eşleşen bağlantılar vurgulu." src="./site/assets/shots/palette-tr-light.webp"></picture></td>
   </tr>
 </table>
