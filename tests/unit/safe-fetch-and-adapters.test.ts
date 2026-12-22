@@ -861,6 +861,7 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 		});
 
 		it('streams HTML head only, decodes windows-1254 / iso-8859-9 Turkish chars, resolves relative og:image, and suppresses login-wall redirects', async () => {
+			let factsLanguage: string | undefined;
 			httpsHandler = (req, res) => {
 				if (req.url === '/win1254') {
 					const html =
@@ -892,6 +893,7 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 					return;
 				}
 				if (req.url === '/v6-facts') {
+					factsLanguage = req.headers['accept-language'];
 					const html =
 						'<html><head><title>Video</title><meta property="og:image" content="/kapak.jpg" /><meta property="og:image:alt" content="Bir dağ manzarası" /><meta property="article:author" content="https://example.com/yazar" /><meta name="author" content="Ayşe Yılmaz" /><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoObject","duration":"PT4M13S","uploadDate":"2026-03-01T10:00:00+03:00"}]}</script><script>var notLd = 1;</script></head><body><p>Metin</p></body></html>';
 					res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -961,6 +963,8 @@ describe('SSRF safeFetch, Circuit Breaker, and Unfurl Adapters (unit)', () => {
 				publishedAt: '2026-03-01T07:00:00.000Z',
 				durationSeconds: 253
 			});
+			// Tests run with DEFAULT_LOCALE=tr (tests/setup/locale.ts).
+			expect(factsLanguage).toBe('tr,en;q=0.8,*;q=0.5');
 
 			const loginWall = await fetchHtmlMetadata('https://www.instagram.com/p/insta-post/', {
 				safeFetchOptions: {
