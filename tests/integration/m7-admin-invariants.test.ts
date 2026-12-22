@@ -25,6 +25,7 @@ import {
 	slugifySectionName,
 	updateAdminSection
 } from '../../src/lib/server/admin/service';
+import { dayKey } from '../../src/lib/format/date';
 import { createApiKey } from '../../src/lib/server/auth/api-keys';
 import { resetRateLimiters } from '../../src/lib/server/auth/rate-limit';
 import { env } from '../../src/lib/server/env';
@@ -909,6 +910,16 @@ describe('Milestone M7 — Admin Panel, Audit Logs & SQL Metrics Invariants', ()
 		expect(metrics.windows.days30.apiShareRatio).toBeCloseTo(0.5);
 		expect(metrics.windows.days30.totalSearches).toBe(3);
 		expect(metrics.windows.days30.zeroResultSearches).toBe(2);
+
+		// The charts: one entry per day up to today, in the instance's time zone.
+		expect(metrics.daily).toHaveLength(30);
+		expect(metrics.daily.at(-1)?.key).toBe(dayKey(now));
+		expect(new Set(metrics.daily.map((day) => day.key)).size).toBe(30);
+		const sum = (field: 'shares' | 'apiShares' | 'searches' | 'emptySearches') =>
+			metrics.daily.reduce((total, day) => total + day[field], 0);
+		expect([sum('shares'), sum('apiShares')]).toEqual([4, 2]);
+		expect([sum('searches'), sum('emptySearches')]).toEqual([3, 2]);
+		expect(metrics.daily.find((day) => day.key === dayKey(daysAgo(2)))?.searches).toBe(2);
 
 		const latestAudit = await testDb
 			.select()

@@ -49,6 +49,8 @@ export interface SmartCaptureAdminView {
 		outputTokens: number;
 		failures: number;
 	}>;
+	/** Requests on each of these days, oldest first, quiet days included (for the chart). */
+	usageDays: Array<{ key: string; value: number }>;
 	queue: { queued: number; running: number; dead: number };
 	enrichableCount: number;
 }
@@ -214,6 +216,12 @@ export async function loadSmartCaptureAdminView(now = new Date()): Promise<Smart
 		state: publicState,
 		requestsToday: today,
 		usage: usageRows,
+		usageDays: Array.from({ length: USAGE_DAYS }, (_, index) => {
+			const key = usageDay(
+				new Date(now.getTime() - (USAGE_DAYS - 1 - index) * 24 * 60 * 60 * 1000)
+			);
+			return { key, value: usageRows.find((row) => row.day === key)?.requests ?? 0 };
+		}),
 		queue,
 		enrichableCount: enrichable
 	};

@@ -38,6 +38,7 @@ import { AVATAR_TONES } from '#lib/format/avatar.ts';
 import { isSectionIcon, type SectionIcon } from '#lib/sections/icons.ts';
 import { notifyUnfurlWorker } from '#lib/server/unfurl/worker.ts';
 import { t } from '#lib/i18n/index.ts';
+import { appTimeZone } from '#lib/instance.ts';
 
 export { slugifySectionName };
 
@@ -222,6 +223,8 @@ export interface SectionUsageStat {
 	id: string;
 	slug: string;
 	name: string;
+	tone: number | null;
+	icon: string | null;
 	totalShares: number;
 	sharesLast30Days: number;
 }
@@ -240,7 +243,18 @@ export interface AdminUsageMetrics {
 		canonicalResources: number;
 		deadUnfurlJobs: number;
 	};
+	/** The last 30 days in the instance's time zone, oldest first, quiet days included. */
+	daily: DailyUsage[];
 	sectionUsage: SectionUsageStat[];
+}
+
+export interface DailyUsage {
+	/** `YYYY-MM-DD`. */
+	key: string;
+	shares: number;
+	apiShares: number;
+	searches: number;
+	emptySearches: number;
 }
 
 export type { TimeIdCursor };
@@ -2056,6 +2070,54 @@ async function computeRollingWindow(
 	};
 }
 
+async function listDailyUsage(days: number, now: Date): Promise<DailyUsage[]> {
+	const timeZone = appTimeZone();
+	const today = sql`date_trunc('day', ${now.toISOString()}::timestamptz AT TIME ZONE ${timeZone})`;
+	const rows = await db.execute(sql`
+		WITH days AS (
+			SELECT
+				day,
+				day AT TIME ZONE ${timeZone} AS starts,
+				(day + interval '1 day') AT TIME ZONE ${timeZone} AS ends
+			FROM generate_series(${today} - ${days - 1} * interval '1 day', ${today}, interval '1 day') AS day
+		)
+		SELECT
+			to_char(days.day, 'YYYY-MM-DD') AS "key",
+			shares.total AS "shares",
+			shares.api AS "apiShares",
+			searches.total AS "searches",
+			searches.empty AS "emptySearches"
+		FROM days
+		CROSS JOIN LATERAL (
+			SELECT
+				COUNT(*)::int AS total,
+				COUNT(*) FILTER (WHERE ls.source_channel = 'api')::int AS api
+			FROM link_shares ls
+			INNER JOIN users u ON u.id = ls.author_id AND u.is_active = true
+			WHERE ls.deleted_at IS NULL AND ls.created_at >= days.starts AND ls.created_at < days.ends
+		) shares
+		CROSS JOIN LATERAL (
+			SELECT
+				COUNT(*)::int AS total,
+				COUNT(*) FILTER (WHERE sl.result_count = 0)::int AS empty
+			FROM search_logs sl
+			INNER JOIN users u ON u.id = sl.user_id AND u.is_active = true
+			WHERE sl.created_at >= days.starts AND sl.created_at < days.ends
+		) searches
+		ORDER BY days.day
+	`);
+	return rows.map((row) => {
+		const record = row as Record<string, unknown>;
+		return {
+			key: String(record.key),
+			shares: Number(record.shares),
+			apiShares: Number(record.apiShares),
+			searches: Number(record.searches),
+			emptySearches: Number(record.emptySearches)
+		};
+	});
+}
+
 export async function getAdminUsageMetrics(now = new Date()): Promise<AdminUsageMetrics> {
 	const cutoff30Iso = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -2106,12 +2168,14 @@ export async function getAdminUsageMetrics(now = new Date()): Promise<AdminUsage
 			s.id,
 			s.slug,
 			s.name,
+			s.tone,
+			s.icon,
 			COUNT(ls.id) FILTER (WHERE ls.deleted_at IS NULL)::int AS "totalShares",
 			COUNT(ls.id) FILTER (WHERE ls.deleted_at IS NULL AND ls.created_at >= ${cutoff30Iso}::timestamptz)::int AS "sharesLast30Days"
 		FROM sections s
 		LEFT JOIN link_share_sections lss ON lss.section_id = s.id
 		LEFT JOIN link_shares ls ON ls.id = lss.share_id
-		GROUP BY s.id, s.slug, s.name, s.sort_order
+		GROUP BY s.id
 		ORDER BY s.sort_order ASC, s.name ASC
 	`);
 
@@ -2119,9 +2183,10 @@ export async function getAdminUsageMetrics(now = new Date()): Promise<AdminUsage
 	const contentTotals = (contentTotalsRow ?? {}) as Record<string, unknown>;
 	const activeUsers = Number(userTotals.activeUsers ?? 0);
 
-	const [days7, days30] = await Promise.all([
+	const [days7, days30, daily] = await Promise.all([
 		computeRollingWindow(7, activeUsers, now),
-		computeRollingWindow(30, activeUsers, now)
+		computeRollingWindow(30, activeUsers, now),
+		listDailyUsage(30, now)
 	]);
 
 	return {
@@ -2135,12 +2200,15 @@ export async function getAdminUsageMetrics(now = new Date()): Promise<AdminUsage
 			canonicalResources: Number(contentTotals.canonicalResources ?? 0),
 			deadUnfurlJobs: Number(contentTotals.deadUnfurlJobs ?? 0)
 		},
+		daily,
 		sectionUsage: sectionRows.map((row) => {
 			const record = row as Record<string, unknown>;
 			return {
 				id: String(record.id),
 				slug: String(record.slug),
 				name: String(record.name),
+				tone: record.tone === null ? null : Number(record.tone),
+				icon: record.icon === null ? null : String(record.icon),
 				totalShares: Number(record.totalShares ?? 0),
 				sharesLast30Days: Number(record.sharesLast30Days ?? 0)
 			};
