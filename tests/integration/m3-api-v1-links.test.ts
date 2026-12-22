@@ -220,6 +220,8 @@ async function seedSection(input: {
 	description?: string | null;
 	sortOrder: number;
 	createdById: string;
+	tone?: number | null;
+	icon?: string | null;
 }) {
 	const [row] = await testDb
 		.insert(sections)
@@ -228,7 +230,9 @@ async function seedSection(input: {
 			slug: input.slug,
 			description: input.description ?? null,
 			sortOrder: input.sortOrder,
-			createdById: input.createdById
+			createdById: input.createdById,
+			tone: input.tone ?? null,
+			icon: input.icon ?? null
 		})
 		.returning();
 	return row;
@@ -285,7 +289,9 @@ describe('M3 link domain services and /api/v1/* contract', () => {
 			slug: 'genel',
 			description: 'Genel paylaşımlar',
 			sortOrder: 1,
-			createdById: admin.user.id
+			createdById: admin.user.id,
+			tone: 3,
+			icon: 'globe'
 		});
 
 		// CORS preflight succeeds with expected headers and X-Request-Id
@@ -354,12 +360,33 @@ describe('M3 link domain services and /api/v1/* contract', () => {
 		expect(sectionsRes.headers.get('access-control-allow-origin')).toBe('*');
 		expect(sectionsRes.headers.get('x-request-id')).toMatch(/^req_/);
 		const sectionsBody = (await sectionsRes.json()) as {
-			sections: Array<{ slug: string; sortOrder: number }>;
+			sections: Array<{ id: string; slug: string; sortOrder: number }>;
 		};
 		expect(sectionsBody.sections.map((s) => s.slug)).toEqual([
 			'genel',
 			'arayuz-tasarimi',
 			'yapay-zeka'
+		]);
+		// The whole public shape: the admin's colour and icon, or null when nothing was chosen.
+		expect(sectionsBody.sections.slice(0, 2)).toEqual([
+			{
+				id: expect.any(String),
+				slug: 'genel',
+				name: 'Genel',
+				description: 'Genel paylaşımlar',
+				sortOrder: 1,
+				tone: 3,
+				icon: 'globe'
+			},
+			{
+				id: expect.any(String),
+				slug: 'arayuz-tasarimi',
+				name: 'Arayüz Tasarımı',
+				description: null,
+				sortOrder: 10,
+				tone: null,
+				icon: null
+			}
 		]);
 
 		const parsedLogs = stdoutChunks

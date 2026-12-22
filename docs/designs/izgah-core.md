@@ -244,7 +244,7 @@ Browser extensions and external tools authenticate only with the `Authorization:
 | Method and endpoint | Rate limit | Request parameters / body | Success response and behaviour |
 | :--- | :--- | :--- | :--- |
 | `GET /api/v1/me` | 60 / min | None | `200 OK` — `{ user: { id, name, email, role } }`. Verifies the key and the `admin` role (to show the silent share option) during extension setup. |
-| `GET /api/v1/sections` | 60 / min | None | `200 OK` — `{ sections: [{ id, slug, name, description, sortOrder }] }`. Returns the ordered sections. |
+| `GET /api/v1/sections` | 60 / min | None | `200 OK` — `{ sections: [{ id, slug, name, description, sortOrder, tone, icon }] }`. Returns the ordered sections. `tone` (1–8) and `icon` (a name from `src/lib/sections/icons.ts`) are the admin's choice, or `null` when nothing was chosen (added on 2026-12-22 for the extensions, [izgah-ui-v6.md](./izgah-ui-v6.md) §8). |
 | `GET /api/v1/links/check` | 60 / min | `?url=<encoded_url>` | `200 OK` — `{ exists, canonicalUrl, rawUrl, suggestedContentType, resource?: { id, title, likeCount, commentCount }, sharesSummary?: { totalCount, firstShare: { authorName, createdAt, isFeedVisible, sectionNames } } }`. |
 | `POST /api/v1/links` | 30 / min | `{ url: string, note?: string \| null, sectionIds?: string[], contentType?: ContentType, isFeedVisible?: boolean }` (`.strict()`) | `201 Created` — `{ share: { id, resourceId, canonicalUrl, rawUrl, isFeedVisible, createdAt }, unfurlStatus: 'queued' \| 'running' \| 'ready' \| 'failed', duplicate: boolean }`. Returns `403` if the `member` role sends `isFeedVisible: false`, and `422` if `sectionIds` is empty for a silent record. |
 
