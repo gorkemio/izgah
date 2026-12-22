@@ -34,6 +34,8 @@ import { logger } from '#lib/server/logger.ts';
 import { removeUserAvatar } from '#lib/server/media/avatars.ts';
 import { findExistingSectionIds } from '#lib/server/sections/service.ts';
 import { slugifySectionName } from '#lib/server/sections/slug.ts';
+import { AVATAR_TONES } from '#lib/format/avatar.ts';
+import { isSectionIcon, type SectionIcon } from '#lib/sections/icons.ts';
 import { notifyUnfurlWorker } from '#lib/server/unfurl/worker.ts';
 import { t } from '#lib/i18n/index.ts';
 
@@ -140,6 +142,8 @@ export interface AdminSectionItem {
 	slug: string;
 	name: string;
 	description: string | null;
+	tone: number | null;
+	icon: SectionIcon | null;
 	sortOrder: number;
 	totalShareCount: number;
 	exclusiveSilentShareCount: number;
@@ -932,6 +936,8 @@ export async function listAdminSections(): Promise<AdminSectionItem[]> {
 			s.slug,
 			s.name,
 			s.description,
+			s.tone,
+			s.icon,
 			s.sort_order AS "sortOrder",
 			s.created_at AS "createdAt",
 			s.updated_at AS "updatedAt",
@@ -966,6 +972,8 @@ export async function listAdminSections(): Promise<AdminSectionItem[]> {
 			slug: String(record.slug),
 			name: String(record.name),
 			description: typeof record.description === 'string' ? record.description : null,
+			tone: record.tone === null ? null : Number(record.tone),
+			icon: isSectionIcon(record.icon as string | null) ? (record.icon as SectionIcon) : null,
 			sortOrder: Number(record.sortOrder ?? 0),
 			totalShareCount: Number(record.totalShareCount ?? 0),
 			exclusiveSilentShareCount: Number(record.exclusiveSilentShareCount ?? 0),
@@ -975,11 +983,25 @@ export async function listAdminSections(): Promise<AdminSectionItem[]> {
 	});
 }
 
-function normalizeSectionInput(input: {
+interface SectionInput {
 	name: string;
 	slug?: string | null;
 	description?: string | null;
-}): { name: string; slug: string; description: string | null } {
+	/** '1' to '8'; empty for the automatic colour (izgah-ui-v6.md §3.3). */
+	tone?: string | null;
+	/** A key of the curated icon set; empty for none. */
+	icon?: string | null;
+}
+
+interface SectionValues {
+	name: string;
+	slug: string;
+	description: string | null;
+	tone: number | null;
+	icon: SectionIcon | null;
+}
+
+function normalizeSectionInput(input: SectionInput): SectionValues {
 	const name = input.name.trim().replace(/\s+/g, ' ');
 	if (name.length < 1 || name.length > 80) {
 		throw new AdminServiceError(422, 'INVALID_SECTION_NAME', t('admin.sectionNameLength'));
@@ -997,24 +1019,29 @@ function normalizeSectionInput(input: {
 		throw new AdminServiceError(422, 'INVALID_SECTION_DESCRIPTION', t('admin.sectionDescLength'));
 	}
 
+	const tone = input.tone ? Number(input.tone) : null;
+	if (tone !== null && !(Number.isInteger(tone) && tone >= 1 && tone <= AVATAR_TONES)) {
+		throw new AdminServiceError(422, 'INVALID_SECTION_TONE', t('admin.sectionToneInvalid'));
+	}
+	const icon = input.icon || null;
+	if (icon !== null && !isSectionIcon(icon)) {
+		throw new AdminServiceError(422, 'INVALID_SECTION_ICON', t('admin.sectionIconInvalid'));
+	}
+
 	return {
 		name,
 		slug,
-		description: trimmedDescription.length > 0 ? trimmedDescription : null
+		description: trimmedDescription.length > 0 ? trimmedDescription : null,
+		tone,
+		icon
 	};
 }
 
 export async function createAdminSection(
-	input: { name: string; slug?: string | null; description?: string | null },
+	input: SectionInput,
 	actorUserId: string,
 	requestId: string | null = null
-): Promise<{
-	id: string;
-	name: string;
-	slug: string;
-	description: string | null;
-	sortOrder: number;
-}> {
+): Promise<SectionValues & { id: string; sortOrder: number }> {
 	const parsed = normalizeSectionInput(input);
 
 	try {
@@ -1032,9 +1059,7 @@ export async function createAdminSection(
 
 			await tx.insert(sections).values({
 				id,
-				name: parsed.name,
-				slug: parsed.slug,
-				description: parsed.description,
+				...parsed,
 				sortOrder: nextOrder,
 				createdById: actorUserId,
 				createdAt: now,
@@ -1057,13 +1082,7 @@ export async function createAdminSection(
 				tx
 			);
 
-			return {
-				id,
-				name: parsed.name,
-				slug: parsed.slug,
-				description: parsed.description,
-				sortOrder: nextOrder
-			};
+			return { id, ...parsed, sortOrder: nextOrder };
 		});
 	} catch (err) {
 		if (err instanceof AdminServiceError) {
@@ -1082,10 +1101,10 @@ export async function createAdminSection(
 
 export async function updateAdminSection(
 	sectionId: string,
-	input: { name: string; slug?: string | null; description?: string | null },
+	input: SectionInput,
 	actorUserId: string,
 	requestId: string | null = null
-): Promise<{ id: string; name: string; slug: string; description: string | null }> {
+): Promise<SectionValues & { id: string }> {
 	const parsed = normalizeSectionInput(input);
 
 	try {
@@ -1097,7 +1116,8 @@ export async function updateAdminSection(
 					id: sections.id,
 					name: sections.name,
 					slug: sections.slug,
-					description: sections.description
+					tone: sections.tone,
+					icon: sections.icon
 				})
 				.from(sections)
 				.where(eq(sections.id, sectionId))
@@ -1106,16 +1126,14 @@ export async function updateAdminSection(
 			if (!existing) {
 				throw new AdminServiceError(404, 'SECTION_NOT_FOUND', t('admin.sectionToUpdateNotFound'));
 			}
+			// A caller that does not mention the look leaves it alone.
+			if (input.tone === undefined) parsed.tone = existing.tone;
+			if (input.icon === undefined && isSectionIcon(existing.icon)) parsed.icon = existing.icon;
 
 			const now = new Date();
 			await tx
 				.update(sections)
-				.set({
-					name: parsed.name,
-					slug: parsed.slug,
-					description: parsed.description,
-					updatedAt: now
-				})
+				.set({ ...parsed, updatedAt: now })
 				.where(eq(sections.id, sectionId));
 
 			await recordAuditLog(
@@ -1128,19 +1146,16 @@ export async function updateAdminSection(
 						previousName: existing.name,
 						previousSlug: existing.slug,
 						name: parsed.name,
-						slug: parsed.slug
+						slug: parsed.slug,
+						tone: parsed.tone,
+						icon: parsed.icon
 					}),
 					requestId
 				},
 				tx
 			);
 
-			return {
-				id: sectionId,
-				name: parsed.name,
-				slug: parsed.slug,
-				description: parsed.description
-			};
+			return { id: sectionId, ...parsed };
 		});
 	} catch (err) {
 		if (err instanceof AdminServiceError) {

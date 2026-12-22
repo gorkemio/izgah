@@ -22,12 +22,15 @@ import {
 	resolveSectionSilentShares,
 	retryAllDeadUnfurlJobs,
 	retryDeadUnfurlJob,
-	slugifySectionName
+	slugifySectionName,
+	updateAdminSection
 } from '../../src/lib/server/admin/service';
 import { createApiKey } from '../../src/lib/server/auth/api-keys';
 import { resetRateLimiters } from '../../src/lib/server/auth/rate-limit';
 import { env } from '../../src/lib/server/env';
 import { closeDb } from '../../src/lib/server/db/client';
+import { getRelatedLinks } from '../../src/lib/server/feed/related';
+import { listSectionCovers } from '../../src/lib/server/sections/covers';
 import {
 	apiKeys,
 	auditLogs,
@@ -586,6 +589,85 @@ describe('Milestone M7 — Admin Panel, Audit Logs & SQL Metrics Invariants', ()
 		expect(serializedLogs).not.toContain(regenToken);
 		expect(serializedLogs).not.toContain(resetToken);
 		expect(serializedLogs).not.toContain('?token=');
+	});
+
+	it('stores the colour and icon of a section, keeps them when an edit does not mention them, and refuses others', async () => {
+		const admin = await seedUser({
+			name: 'Renk Yöneticisi',
+			email: 'renk@izgah.test',
+			role: 'admin'
+		});
+		const plain = await createAdminSection({ name: 'Sade' }, admin.id);
+		expect(plain).toMatchObject({ tone: null, icon: null });
+		const made = await createAdminSection({ name: 'Boyalı', tone: '3', icon: 'palette' }, admin.id);
+		expect(made).toMatchObject({ tone: 3, icon: 'palette' });
+
+		const renamed = await updateAdminSection(made.id, { name: 'Boyalı Bölüm' }, admin.id);
+		expect(renamed).toMatchObject({ tone: 3, icon: 'palette' });
+		const cleared = await updateAdminSection(
+			made.id,
+			{ name: 'Boyalı Bölüm', tone: '', icon: '' },
+			admin.id
+		);
+		expect(cleared).toMatchObject({ tone: null, icon: null });
+
+		for (const look of [{ tone: '9' }, { tone: '1.5' }, { tone: 'red' }, { icon: '../x' }]) {
+			await expect(
+				updateAdminSection(made.id, { name: 'Boyalı Bölüm', ...look }, admin.id)
+			).rejects.toMatchObject({ status: 422 });
+		}
+	});
+
+	it('lists the newest covers per section and related links once each, without deleted shares', async () => {
+		const admin = await seedUser({
+			name: 'Kapak Yöneticisi',
+			email: 'kapak@izgah.test',
+			role: 'admin'
+		});
+		const one = await createAdminSection({ name: 'Birinci' }, admin.id);
+		const two = await createAdminSection({ name: 'İkinci' }, admin.id);
+		const empty = await createAdminSection({ name: 'Boş' }, admin.id);
+		const link = (index: number, sectionIds: string[], domain = 'a.example') =>
+			seedResourceAndShare({
+				url: `https://${domain}/${index}`,
+				title: `Yazı ${index}`,
+				authorId: admin.id,
+				sectionIds,
+				createdAt: new Date(Date.UTC(2026, 11, 1, 0, index))
+			});
+		const seeded = [];
+		for (let index = 0; index < 6; index += 1) {
+			seeded.push(await link(index, index === 1 ? [one.id, two.id] : [one.id]));
+		}
+		const outside = await link(6, [], 'b.example');
+		const sameSite = await link(7, []);
+		await testDb
+			.update(linkShares)
+			.set({ deletedAt: new Date() })
+			.where(eq(linkShares.id, seeded[5].share.id));
+
+		const covers = await listSectionCovers();
+		expect(covers.get(one.id)?.map(({ title }) => title)).toEqual([
+			'Yazı 4',
+			'Yazı 3',
+			'Yazı 2',
+			'Yazı 1'
+		]);
+		expect(covers.get(two.id)).toHaveLength(1);
+		expect(covers.has(empty.id)).toBe(false);
+
+		// Shared sections come first, then the newest; the site's list holds only the rest.
+		const related = await getRelatedLinks(seeded[0].resource, [one.id, two.id]);
+		expect(related.sections.map(({ title }) => title)).toEqual([
+			'Yazı 1',
+			'Yazı 4',
+			'Yazı 3',
+			'Yazı 2'
+		]);
+		expect(related.site.map(({ id }) => id)).toEqual([sameSite.resource.id]);
+
+		const alone = await getRelatedLinks(outside.resource, []);
+		expect(alone).toEqual({ sections: [], site: [] });
 	});
 
 	it('handles Turkish section slugs, reordering, cascade deletion vs exclusive silent 409 conflict, and unassigned bulk assignment', async () => {
