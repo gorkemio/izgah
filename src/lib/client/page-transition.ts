@@ -2,7 +2,8 @@
  * What flows from page to page (docs/designs/izgah-ui-v6.md §18.4): a link's cover and title move
  * between the place it was opened from and its own page, and back. Entries mark themselves with
  * `data-resource-id` and their parts with `data-link-cover` and `data-link-title`; the names exist
- * only while a transition runs, so nothing has to be unique the rest of the time.
+ * only while a transition runs, so nothing has to be unique the rest of the time. A section's mark and
+ * name flow between its card and its page the same way.
  */
 const PARTS = ['cover', 'title'] as const;
 
@@ -46,6 +47,41 @@ export function nameLinkParts(resourceId: string, origin: EventTarget | null = n
 	return () => {
 		for (const element of named) {
 			element.style.removeProperty('view-transition-name');
+		}
+	};
+}
+
+/** The section a path belongs to: `/sections/{slug}`. */
+export function isSectionPath(path: string | undefined): boolean {
+	return /^\/sections\/[^/]+/.test(path ?? '');
+}
+
+/**
+ * Names the mark and the name of a section on the page: those of the card around `origin`, of the
+ * card with `sectionId`, or of the section page's own heading. Returns the id with a function that
+ * removes the names.
+ */
+export function nameSectionParts(
+	origin: EventTarget | null = null,
+	sectionId: string | null = null
+): { id: string | null; remove: () => void } {
+	const entries = [...document.querySelectorAll<HTMLElement>('#main-content [data-section-id]')];
+	const entry =
+		entries.find((element) => origin instanceof Node && element.contains(origin)) ??
+		entries.find((element) => element.dataset.sectionId === sectionId) ??
+		(sectionId === null && entries.length === 1 ? entries[0] : undefined);
+	const named = (['mark', 'name'] as const).flatMap((part) => {
+		const element = entry?.querySelector<HTMLElement>(`[data-section-${part}]`);
+		if (!element || !isOnScreen(element)) return [];
+		element.style.viewTransitionName = `section-${part}`;
+		return [element];
+	});
+	return {
+		id: entry?.dataset.sectionId ?? null,
+		remove: () => {
+			for (const element of named) {
+				element.style.removeProperty('view-transition-name');
+			}
 		}
 	};
 }

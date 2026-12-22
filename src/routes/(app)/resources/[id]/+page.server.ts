@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/client.ts';
 import { resourceEnrichments } from '#lib/server/db/schema.ts';
+import { getRelatedLinks } from '#lib/server/feed/related.ts';
 import { loadSmartCaptureState } from '#lib/server/smart-capture/settings.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { sanitizeInternalPath } from '#lib/server/http/safe-path.ts';
@@ -77,12 +78,14 @@ export const load: PageServerLoad = async ({ depends, locals, params }) => {
 		error(404, t('resource.notFound'));
 	}
 
-	const [aiSummary, curatorPick] = await Promise.all([
+	const sectionIds = discussion.shares.flatMap((share) => share.sections.map(({ id }) => id));
+	const [aiSummary, curatorPick, related] = await Promise.all([
 		loadVisibleAiSummary(params.id),
-		getCuratorPickForResource(params.id)
+		getCuratorPickForResource(params.id),
+		getRelatedLinks(discussion.resource, [...new Set(sectionIds)])
 	]);
 
-	return { ...discussion, aiSummary, curatorPick };
+	return { ...discussion, aiSummary, curatorPick, related };
 };
 
 export const actions: Actions = {

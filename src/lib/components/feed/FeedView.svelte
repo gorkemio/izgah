@@ -8,6 +8,7 @@
 	import { goto, invalidate, preloadData } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack, type Snippet } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import { flip } from 'svelte/animate';
 	import { DURATION, duration, motionFly } from '#lib/motion/index.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
@@ -60,6 +61,8 @@
 		board?: Snippet<[dayTarget: (key: string) => string | null]>;
 		/** Resources whose picture is already large on the board. */
 		shownLarge?: ReadonlySet<string>;
+		/** The page's own heading row; without it the heading and the description stand alone. */
+		head?: Snippet;
 		/** Modules beside the feed; on a narrow page, one row between the board and the feed. */
 		side?: Snippet;
 	}
@@ -78,6 +81,7 @@
 		sectionId = null,
 		board,
 		shownLarge,
+		head,
 		side
 	}: Props = $props();
 
@@ -94,6 +98,16 @@
 
 	$effect.pre(() => {
 		feed.sync(data.items, queryKeyOf());
+	});
+	// Another filter or section starts over.
+	let loadedKey = untrack(queryKeyOf);
+	$effect.pre(() => {
+		const key = queryKeyOf();
+		if (key !== loadedKey) {
+			loadedKey = key;
+			generation += 1;
+			autoLoads = 0;
+		}
 	});
 
 	let loadingMore = $state(false);
@@ -241,6 +255,7 @@
 		if (snapshot.key !== queryKeyOf() || snapshot.appended.length === 0) {
 			return;
 		}
+		generation += 1;
 		feed.restore(snapshot.appended, snapshot.hasMore, snapshot.nextCursor);
 		await tick();
 		window.scrollTo({ top: snapshot.scrollY });
@@ -436,17 +451,57 @@
 			event.ctrlKey ||
 			event.shiftKey ||
 			event.altKey ||
-			loadingMore ||
 			!effectiveNextCursor
 		) {
 			return;
 		}
 		event.preventDefault();
+		await loadMore(true);
+	}
+
+	/**
+	 * The next page loads before the reader reaches the end, at most three times in a row
+	 * (izgah-ui-v6.md §17.2); then the button takes over, so the end of the page stays reachable.
+	 *
+	 * States and hand-over adapted from ddoemonn/interior components/interior/load-more.tsx (MIT,
+	 * © 2026 ozzy); found via https://21st.dev/@ddoemonn/components/load-more
+	 */
+	const AUTO_LOADS = 3;
+	let autoLoads = 0;
+	/** Grows when the list is replaced while a page is on its way, so that page is dropped. */
+	let generation = 0;
+
+	const loadAhead: Attachment<HTMLElement> = (node) => {
+		const observer = new IntersectionObserver(
+			async (entries) => {
+				const inReach = entries.at(-1)?.isIntersecting;
+				if (!inReach || autoLoads >= AUTO_LOADS || loadingMore || loadMoreFailed) return;
+				autoLoads += 1;
+				await loadMore(false);
+				// An observer only reports a change. A page that ends within reach again changes nothing,
+				// so the end is observed afresh.
+				observer.unobserve(node);
+				if (node.isConnected) observer.observe(node);
+			},
+			{ rootMargin: '0px 0px 600px' }
+		);
+		observer.observe(node);
+		return () => observer.disconnect();
+	};
+
+	async function loadMore(moveFocus: boolean): Promise<void> {
+		if (loadingMore || !effectiveNextCursor) {
+			return;
+		}
 		const targetHref = loadMoreHref;
+		const started = generation;
 		loadingMore = true;
 		loadMoreFailed = false;
 		try {
 			const result = await preloadData(targetHref);
+			if (started !== generation) {
+				return;
+			}
 			// SvelteKit 3 reports a failed load as an error result rather than a loaded 5xx.
 			if (result.type === 'error' || (result.type === 'loaded' && result.status >= 500)) {
 				// Keep the reader in place instead of replacing the feed with an error page.
@@ -467,12 +522,16 @@
 				const added = feed.append(incoming, Boolean(loaded.hasMore), loaded.nextCursor ?? null);
 				liveAnnouncement = added > 0 ? t('feed.loadedMore', { count: added }) : t('feed.noNewDot');
 				// Keep keyboard users in place: focus the first newly loaded post (F13).
-				if (added > 0 && firstNew) {
+				if (moveFocus && added > 0 && firstNew) {
 					queueMicrotask(() => focusPost(firstNew.id));
 				}
 				return;
 			}
-			await goto(targetHref);
+			if (moveFocus) {
+				await goto(targetHref);
+			} else {
+				loadMoreFailed = true;
+			}
 		} catch {
 			loadMoreFailed = true;
 		} finally {
@@ -568,7 +627,7 @@
 	{/if}
 
 	{#if data.hasCursorApplied || (effectiveHasMore && effectiveNextCursor)}
-		<nav class="pagination-bar" aria-label={paginationLabel}>
+		<nav class="pagination-bar" aria-label={paginationLabel} {@attach loadAhead}>
 			{#if data.hasCursorApplied}
 				<a href={resetHref} class="btn btn-outline">{t('feed.backToTop')}</a>
 			{/if}
@@ -581,11 +640,12 @@
 					data-sveltekit-preload-data="false"
 					onclick={handleLoadMore}
 				>
-					{loadingMore
-						? t('common.loading')
-						: loadMoreFailed
-							? t('common.retry')
-							: t('feed.loadMore')}
+					<!-- The three words share one cell, so the button never changes its width. -->
+					<span class="load-words">
+						<span data-shown={!loadingMore && !loadMoreFailed}>{t('feed.loadMore')}</span>
+						<span data-shown={loadingMore}>{t('common.loading')}</span>
+						<span data-shown={loadMoreFailed && !loadingMore}>{t('common.retry')}</span>
+					</span>
 				</a>
 			{/if}
 		</nav>
@@ -599,12 +659,16 @@
 
 <section class="feed-view" aria-labelledby={headingId} onfocusin={handleFeedFocusIn}>
 	<div class="feed-grid" class:has-side={side}>
-		<header class="feed-head">
-			<h1 id={headingId} tabindex="-1">{heading}</h1>
-			{#if description}
-				<p class="feed-desc">{description}</p>
-			{/if}
-		</header>
+		{#if head}
+			{@render head()}
+		{:else}
+			<header class="feed-head">
+				<h1 id={headingId} tabindex="-1">{heading}</h1>
+				{#if description}
+					<p class="feed-desc">{description}</p>
+				{/if}
+			</header>
+		{/if}
 
 		<div class="feed-composer" bind:this={composerEl}>
 			<ShareComposerDialog
@@ -644,6 +708,12 @@
 			onClose={() => {
 				peekItem = null;
 			}}
+			onLike={(resourceId, { liked, count }) =>
+				feed.update((item) =>
+					item.resource.id === resourceId
+						? { ...item, resource: { ...item.resource, likedByViewer: liked, likeCount: count } }
+						: item
+				)}
 		/>
 	{/await}
 {/if}
@@ -808,12 +878,20 @@
 
 	/* Pairs share a row where two cards fit; the list's order is the reading order either way. */
 	.feed-view .feed-list {
+		--last-seen-h: 26px;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 16px;
 	}
 
 	.feed-list > li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
 		min-inline-size: 0;
+	}
+
+	.feed-list > li.is-first-seen {
+		grid-template-rows: auto minmax(0, 1fr);
 	}
 
 	/* Deferred cards: close estimates per form keep the scrollbar steady. */
@@ -867,6 +945,15 @@
 			grid-column: 1 / -1;
 		}
 
+		/* The line of the last visit starts a row and runs over both cards of a pair. */
+		.feed-list > li.is-first-seen[data-form='pair'] .last-seen-label {
+			inline-size: calc(200% + 16px);
+		}
+
+		.feed-list > li.is-first-seen[data-form='pair'] + li[data-form='pair'] {
+			padding-block-start: var(--last-seen-h);
+		}
+
 		.feed-list > li.is-deferred[data-form='split'] {
 			contain-intrinsic-block-size: auto 330px;
 		}
@@ -887,6 +974,21 @@
 		inline-size: 100%;
 	}
 
+	.load-words {
+		display: grid;
+		justify-items: center;
+	}
+
+	.load-words > span {
+		grid-area: 1 / 1;
+		transition: opacity var(--dur-fast) var(--ease);
+	}
+
+	.load-words > span[data-shown='false'] {
+		visibility: hidden;
+		opacity: 0;
+	}
+
 	.load-more-error {
 		margin-block-end: var(--space-5);
 	}
@@ -905,9 +1007,11 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		margin: 0 0 var(--space-2);
+		block-size: var(--last-seen-h);
+		padding-block-end: 8px;
 		font-size: 12px;
 		font-weight: 500;
+		line-height: 18px;
 		color: var(--primary);
 	}
 

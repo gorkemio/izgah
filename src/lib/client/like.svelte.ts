@@ -26,6 +26,7 @@ export function withLike(from: LikeSnapshot, liked: boolean): LikeSnapshot {
 /** Create it while a component initialises; `server` reads the state the page was given. */
 export class LikeState {
 	#server: () => LikeSnapshot;
+	#onAnswer: ((answer: LikeSnapshot) => void) | undefined;
 	/** What the last answer said, until the page brings newer data. */
 	#confirmed = $state.raw<LikeSnapshot | null>(null);
 	#wish = $state<boolean | null>(null);
@@ -37,8 +38,10 @@ export class LikeState {
 		return this.#wish === null ? known : withLike(known, this.#wish);
 	});
 
-	constructor(server: () => LikeSnapshot) {
+	/** `onAnswer` hears what the server confirmed, for another place that shows the same link. */
+	constructor(server: () => LikeSnapshot, onAnswer?: (answer: LikeSnapshot) => void) {
 		this.#server = server;
+		this.#onAnswer = onAnswer;
 		$effect(() => {
 			const { liked, count } = server();
 			void [liked, count];
@@ -75,6 +78,7 @@ export class LikeState {
 					return;
 				}
 				this.#wish = null;
+				this.#onAnswer?.(answer);
 				toasts.announce(answer.liked ? t('like.liked') : t('like.unliked'));
 				return;
 			}

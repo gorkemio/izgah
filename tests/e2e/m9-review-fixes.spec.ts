@@ -144,7 +144,6 @@ test.describe('Review fixes — feed state, navigation and no-JS flows', () => {
 		// the native API does (and is what real navigation uses), so scroll natively first.
 		const loadMore = page.getByRole('link', { name: 'Daha fazla yükle' });
 		await loadMore.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-		await loadMore.click();
 		await expect(cards).toHaveCount(27);
 
 		const lastLike = cards.nth(26).locator('button[aria-pressed]');
@@ -211,20 +210,14 @@ test.describe('Review fixes — feed state, navigation and no-JS flows', () => {
 
 		await page.goto('/');
 		await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
-		// content-visibility cards settle their size while scrolling (WebKit): re-scroll until the
-		// link stays in view before clicking it.
-		const loadMore = page.getByRole('link', { name: 'Daha fazla yükle' });
+		// The second page loads when the reader comes near the end. content-visibility cards settle their
+		// size while scrolling (WebKit), so scroll until it is there.
 		await expect
 			.poll(async () => {
-				await loadMore.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-				return loadMore.evaluate((el) => {
-					const rect = el.getBoundingClientRect();
-					return rect.top >= 0 && rect.bottom <= window.innerHeight;
-				});
+				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+				return page.locator('article.share-card').count();
 			})
-			.toBe(true);
-		await loadMore.click();
-		await expect(page.locator('article.share-card')).toHaveCount(30);
+			.toBe(30);
 
 		const lastLink = page.locator('article.share-card').last().locator('a.card-discussion-link');
 		await expect

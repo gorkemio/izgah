@@ -9,7 +9,9 @@
 	import { goto, invalidate } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import PostCard from '#lib/components/feed/PostCard.svelte';
+	import RelatedLinks from '#lib/components/resource/RelatedLinks.svelte';
 	import ResourceHero from '#lib/components/resource/ResourceHero.svelte';
+	import SectionMark from '#lib/components/sections/SectionMark.svelte';
 	import CuratorPickPanel from '#lib/components/picks/CuratorPickPanel.svelte';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
@@ -409,10 +411,10 @@
 	<title>{pageTitle(data.resource.title || data.resource.domain)}</title>
 </svelte:head>
 
-<!-- Resource page (docs/designs/izgah-ui-v5.md §5.3): the hero and the discussion on the left,
-     the share history and sections in a sticky column from 1024px. -->
+<!-- Resource page (docs/designs/izgah-ui-v6.md §8): the link across the full width, the discussion
+     with the share history and sections beside it from 1024px, then links to go on with. -->
 <div
-	class="resource-detail-page mx-auto grid w-full max-w-[1120px] gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-x-7"
+	class="resource-detail-page mx-auto grid w-full max-w-[1120px] gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_auto_auto_1fr] lg:gap-x-7"
 >
 	<nav aria-label={t('topbar.location')} class="breadcrumb-nav lg:col-span-2">
 		<a
@@ -427,8 +429,10 @@
 		</a>
 	</nav>
 
-	<div class="resource-main grid min-w-0 content-start gap-6">
-		<div class="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+	<!-- One box around the link and the discussion, so on phones the composer can stay in reach from
+	     the top of the page on; from 1024px its parts are items of the page's grid. -->
+	<div class="flex min-w-0 flex-col gap-6 lg:contents">
+		<div class="min-w-0 lg:col-span-2">
 			<ResourceHero
 				resource={data.resource}
 				originalShareDeleted={data.originalShareDeleted}
@@ -439,7 +443,7 @@
 		<section
 			id="comments"
 			aria-labelledby="resource-comments-heading"
-			class="comments-section grid scroll-mt-20 gap-5 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+			class="comments-section grid min-w-0 scroll-mt-20 content-start gap-5 rounded-2xl border border-hairline bg-card p-5 shadow-sm sm:p-6 lg:col-start-1"
 		>
 			<h2 id="resource-comments-heading" class="text-[15px] font-semibold tracking-[-0.01em]">
 				{t('comment.heading', { count: data.resource.commentCount })}
@@ -472,7 +476,9 @@
 								<div class="comment-meta flex flex-wrap items-baseline gap-x-2 text-[13px]">
 									<span class="comment-author font-medium">{comment.author.name}</span>
 									<span class="comment-date text-[12px] text-muted-foreground tabular-nums">
-										<time datetime={comment.createdAt}>{formatTrDateTime(comment.createdAt)}</time>
+										<time datetime={comment.createdAt}>
+											{formatTrDateTime(comment.createdAt)}
+										</time>
 										{#if comment.updatedAt !== comment.createdAt}
 											<span class="edited-tag">{t('comment.edited')}</span>
 										{/if}
@@ -575,84 +581,84 @@
 					{/each}
 				</ol>
 			{/if}
+		</section>
 
-			<form
-				method="POST"
-				action="?/addComment"
-				novalidate
-				use:enhance={handleAddCommentEnhance}
-				class="comment-composer-form grid gap-2 border-t border-hairline pt-5"
-			>
-				<input type="hidden" name="returnTo" value={`/resources/${data.resource.id}`} />
+		<form
+			method="POST"
+			action="?/addComment"
+			novalidate
+			use:enhance={handleAddCommentEnhance}
+			class="comment-composer-form grid min-w-0 gap-2 rounded-2xl border border-hairline bg-card p-4 shadow-sm sm:px-6 lg:col-start-1 lg:self-start"
+		>
+			<input type="hidden" name="returnTo" value={`/resources/${data.resource.id}`} />
 
-				{#if commentFormErrorBanner}
-					<div
-						class="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-[13px] text-destructive"
-						role="alert"
+			{#if commentFormErrorBanner}
+				<div
+					class="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-[13px] text-destructive"
+					role="alert"
+				>
+					<span>{commentFormErrorBanner}</span>
+				</div>
+			{/if}
+
+			<div class="flex gap-3">
+				<MemberAvatar
+					id={data.user.id}
+					name={data.user.name}
+					avatarAssetKey={data.user.avatarAssetKey}
+					class="mt-0.5 size-7 text-[11px] max-sm:hidden"
+				/>
+				<div class="comment-field grid min-w-0 flex-1 gap-1.5">
+					<label for={commentTextareaId} class="sr-only">{t('comment.yourComment')}</label>
+					<textarea
+						bind:this={commentTextareaEl}
+						id={commentTextareaId}
+						data-draft
+						name="body"
+						rows="3"
+						required
+						minlength="1"
+						maxlength={MAX_COMMENT_LENGTH}
+						value={commentBody}
+						aria-invalid={commentErrorMessage ? 'true' : 'false'}
+						aria-describedby={commentDescribedBy}
+						data-error={commentErrorId}
+						oninput={handleCommentInput}
+						onblur={handleCommentBlur}
+						onkeydown={handleImeSafeTextareaKeydown}
+						placeholder={t('comment.placeholder')}
+						class={textareaClass}></textarea>
+					<p
+						id={commentErrorId}
+						class="field-error comment-error-msg text-[12.5px] text-destructive"
+						class:hidden={!commentErrorMessage}
 					>
-						<span>{commentFormErrorBanner}</span>
-					</div>
-				{/if}
-
-				<div class="flex gap-3">
-					<MemberAvatar
-						id={data.user.id}
-						name={data.user.name}
-						avatarAssetKey={data.user.avatarAssetKey}
-						class="mt-0.5 size-7 text-[11px] max-sm:hidden"
-					/>
-					<div class="comment-field grid min-w-0 flex-1 gap-1.5">
-						<label for={commentTextareaId} class="sr-only">{t('comment.yourComment')}</label>
-						<textarea
-							bind:this={commentTextareaEl}
-							id={commentTextareaId}
-							data-draft
-							name="body"
-							rows="3"
-							required
-							minlength="1"
-							maxlength={MAX_COMMENT_LENGTH}
-							value={commentBody}
-							aria-invalid={commentErrorMessage ? 'true' : 'false'}
-							aria-describedby={commentDescribedBy}
-							data-error={commentErrorId}
-							oninput={handleCommentInput}
-							onblur={handleCommentBlur}
-							onkeydown={handleImeSafeTextareaKeydown}
-							placeholder={t('comment.placeholder')}
-							class={textareaClass}></textarea>
-						<p
-							id={commentErrorId}
-							class="field-error comment-error-msg text-[12.5px] text-destructive"
-							class:hidden={!commentErrorMessage}
-						>
-							{commentErrorMessage ?? t('comment.required')}
+						{commentErrorMessage ?? t('comment.required')}
+					</p>
+					<div class="comment-submit-row flex flex-wrap items-center justify-between gap-2">
+						<p id={commentHintId} class="composer-hint text-[12px] text-muted-foreground">
+							{t('comment.submitHint', { modifier: modifierLabel(data.modifierKey) })}
 						</p>
-						<div class="comment-submit-row flex flex-wrap items-center justify-between gap-2">
-							<p id={commentHintId} class="composer-hint text-[12px] text-muted-foreground">
-								{t('comment.submitHint', { modifier: modifierLabel(data.modifierKey) })}
-							</p>
-							<div class="flex items-center gap-3">
-								<span class="char-counter text-[12px] text-muted-foreground tabular-nums">
-									{commentBody.trim().length} / {MAX_COMMENT_LENGTH}
-								</span>
-								<button
-									type="submit"
-									class={buttonVariants({ size: 'sm' })}
-									disabled={commentSubmitting}
-								>
-									{commentSubmitting ? t('comment.sending') : t('comment.send')}
-								</button>
-							</div>
+						<div class="flex items-center gap-3">
+							<span class="char-counter text-[12px] text-muted-foreground tabular-nums">
+								{commentBody.trim().length} / {MAX_COMMENT_LENGTH}
+							</span>
+							<button
+								type="submit"
+								class={buttonVariants({ size: 'sm' })}
+								disabled={commentSubmitting}
+							>
+								{commentSubmitting ? t('comment.sending') : t('comment.send')}
+							</button>
 						</div>
 					</div>
 				</div>
-			</form>
-		</section>
+			</div>
+		</form>
 	</div>
 
 	<aside
-		class="resource-side grid min-w-0 content-start gap-6 lg:sticky lg:top-[calc(var(--sticky-top)+1rem)] lg:max-h-[calc(100dvh-var(--sticky-top)-2rem)] lg:overflow-y-auto lg:overscroll-contain"
+		class="resource-side grid min-w-0 content-start gap-6 lg:sticky lg:top-[calc(var(--sticky-top)+1rem)] lg:col-start-2 lg:row-span-2 lg:row-start-3 lg:max-h-[calc(100dvh-var(--sticky-top)-2rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain"
 		aria-label={t('resource.side')}
 	>
 		<CuratorPickPanel
@@ -689,7 +695,8 @@
 			</ol>
 		</section>
 
-		{#if resourceSections.length > 0}
+		<!-- One share shows its own sections; several are summed up here. -->
+		{#if resourceSections.length > 0 && data.shares.length > 1}
 			<section class="grid gap-3" aria-labelledby="resource-sections-heading">
 				<h2 id="resource-sections-heading" class="px-1 text-[13px] font-semibold">
 					{t('nav.sections')}
@@ -699,8 +706,9 @@
 						<li>
 							<a
 								href="/sections/{section.slug}"
-								class="tag inline-flex rounded-full border border-hairline bg-card px-2.5 py-1 text-[12.5px] text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-foreground"
+								class="tag inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card py-1 ps-1.5 pe-2.5 text-[12.5px] text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-foreground"
 							>
+								<SectionMark {section} size={16} />
 								<span>{section.name}</span>
 							</a>
 						</li>
@@ -709,6 +717,29 @@
 			</section>
 		{/if}
 	</aside>
+
+	{#if data.related.sections.length > 0 || data.related.site.length > 0}
+		<div class="grid min-w-0 gap-8 pt-2 lg:col-span-2">
+			{#if data.related.sections.length > 0}
+				<RelatedLinks
+					id="related-sections"
+					heading={resourceSections.length === 1
+						? t('resource.moreFromSection', { name: resourceSections[0].name })
+						: t('resource.moreFromSections')}
+					links={data.related.sections}
+				/>
+			{/if}
+			{#if data.related.site.length > 0}
+				<RelatedLinks
+					id="related-site"
+					heading={t('resource.moreFromSite', {
+						site: data.resource.siteName || data.resource.domain
+					})}
+					links={data.related.site}
+				/>
+			{/if}
+		</div>
+	{/if}
 
 	<Dialog
 		bind:open={deleteCommentDialogOpen}
@@ -748,14 +779,11 @@
 	@media (max-width: 767px) {
 		.comment-composer-form {
 			position: sticky;
-			inset-block-end: var(--tab-bar-h);
+			inset-block-end: calc(var(--tab-bar-h) + var(--space-2));
 			z-index: 10;
-			padding: var(--space-3);
-			margin-inline: -1.25rem;
-			margin-block-end: -1.25rem;
-			background: var(--card);
-			border-block-start: 1px solid var(--border);
-			border-radius: 0 0 12px 12px;
+			padding: var(--space-2);
+			border-color: var(--border);
+			box-shadow: var(--elevation-lg);
 		}
 
 		/* Collapsed to one line while empty and unfocused, so it never covers the thread. It stays
@@ -764,6 +792,11 @@
 		.comment-composer-form:not(:focus-within):has(textarea:placeholder-shown) .composer-hint,
 		.comment-composer-form:not(:focus-within):has(textarea:placeholder-shown) .char-counter {
 			display: none;
+		}
+
+		.comment-composer-form:not(:focus-within):has(textarea:placeholder-shown) .comment-field {
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
 		}
 
 		.comment-composer-form:not(:focus-within):has(textarea:placeholder-shown) .comment-textarea {
@@ -775,8 +808,8 @@
 		/* The tab bar hides while typing or while the draft has text. */
 		.comment-composer-form:focus-within,
 		.comment-composer-form:has(textarea:not(:placeholder-shown)) {
-			inset-block-end: 0;
-			padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
+			inset-block-end: max(var(--space-2), env(safe-area-inset-bottom));
+			padding: var(--space-3);
 		}
 	}
 </style>

@@ -11,6 +11,8 @@ export class FeedState<T extends MergeableFeedItem> {
 	appended = $state.raw<T[]>([]);
 	hasMoreOverride = $state<boolean | null>(null);
 	nextCursorOverride = $state<string | null | undefined>(undefined);
+	/** The page data last applied; entries changed or removed here since then stay as they are. */
+	#given: T[];
 	#queryKey: string;
 	#pageSize: number;
 
@@ -24,15 +26,17 @@ export class FeedState<T extends MergeableFeedItem> {
 
 	constructor(base: T[], queryKey: string, pageSize: number) {
 		this.base = base;
+		this.#given = base;
 		this.#queryKey = queryKey;
 		this.#pageSize = pageSize;
 	}
 
 	/** Applies fresh page data: resets on a new query, otherwise merges with appended pages. */
 	sync(base: T[], queryKey: string): void {
-		if (base === this.base && queryKey === this.#queryKey) {
+		if (base === this.#given && queryKey === this.#queryKey) {
 			return;
 		}
+		this.#given = base;
 		if (queryKey !== this.#queryKey) {
 			this.#queryKey = queryKey;
 			this.reset(base);
@@ -74,6 +78,12 @@ export class FeedState<T extends MergeableFeedItem> {
 		this.appended = appended.filter((item) => !existing.has(item.id));
 		this.hasMoreOverride = hasMore;
 		this.nextCursorOverride = nextCursor;
+	}
+
+	/** Changes entries in place, such as the like of a link that was liked in the reading pane. */
+	update(change: (item: T) => T): void {
+		this.base = this.base.map(change);
+		this.appended = this.appended.map(change);
 	}
 
 	remove(id: string): void {

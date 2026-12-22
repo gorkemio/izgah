@@ -1,7 +1,17 @@
+<!--
+  "3 new links": asks the server once a minute while the page is visible and offers what it found
+  (izgah-ui-v6.md §17.2).
+
+  Timing of the pill and of its announcement adapted from ddoemonn/interior
+  components/interior/new-items-pill.tsx (MIT, © 2026 ozzy); found via
+  https://21st.dev/@ddoemonn/components/new-items-pill
+-->
 <script lang="ts">
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import { t } from '#lib/i18n/index.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import { startVisibilityPoller, type PollOutcome } from '#lib/client/visibility-poller.ts';
+	import { duration, motionFade, motionFly } from '#lib/motion/index.ts';
 	import type { ContentType } from '#lib/types/domain.ts';
 
 	interface Props {
@@ -19,7 +29,10 @@
 	const POLL_INTERVAL_MS = 60_000;
 	const MIN_ELAPSED_ON_VISIBLE_MS = 15_000;
 
+	const ANNOUNCE_AFTER_MS = 700;
+
 	let newCount = $state(0);
+	let announceTimer: ReturnType<typeof setTimeout> | undefined;
 	let loading = $state(false);
 	let latestNewestId: string | null = null;
 
@@ -63,7 +76,11 @@
 		const wasHidden = newCount === 0;
 		newCount = count;
 		if (wasHidden && count > 0) {
-			toasts.announce(label);
+			// After the pill has settled, and only if it is still there.
+			clearTimeout(announceTimer);
+			announceTimer = setTimeout(() => {
+				if (newCount > 0) toasts.announce(label);
+			}, ANNOUNCE_AFTER_MS);
 		}
 		return 'ok';
 	}
@@ -82,7 +99,10 @@
 			immediate: false,
 			run: poll
 		});
-		return () => poller.stop();
+		return () => {
+			poller.stop();
+			clearTimeout(announceTimer);
+		};
 	});
 
 	async function handleClick(): Promise<void> {
@@ -108,7 +128,10 @@
 			onclick={handleClick}
 			disabled={loading}
 			aria-busy={loading}
+			in:motionFly={{ y: -14, duration: 300 }}
+			out:motionFade={{ duration: duration(160) }}
 		>
+			<ArrowUp class="size-4" aria-hidden="true" />
 			<span>{label}</span>
 		</button>
 	</div>

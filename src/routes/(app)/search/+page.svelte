@@ -3,12 +3,13 @@
 	import { formatNumber, t } from '#lib/i18n/index.ts';
 	import { instanceName, pageTitle } from '#lib/instance.ts';
 	import { untrack } from 'svelte';
+	import { addRecentSearch } from '#lib/client/recent-searches.ts';
+	import SearchStart from '#lib/components/search/SearchStart.svelte';
 	import FeedFilterBar from '#lib/components/feed/FeedFilterBar.svelte';
 	import PostCard from '#lib/components/feed/PostCard.svelte';
 	import { highlightTerms } from '#lib/search/highlight.ts';
 	import type { ContentType } from '#lib/types/domain.ts';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
-	import { Kbd } from '#lib/components/ui/kbd/index.ts';
 	import { Segmented } from '#lib/components/ui/segmented/index.ts';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -101,8 +102,12 @@
 		})
 	);
 
-	const codeClass =
-		'rounded-md border border-hairline bg-muted px-1.5 py-px font-mono text-[0.85em] text-foreground';
+	// A search that found something is worth offering again (this browser only).
+	$effect(() => {
+		if (data.executed && data.items.length > 0) {
+			addRecentSearch(data.user.id, data.query);
+		}
+	});
 </script>
 
 {#snippet searchAllAction()}
@@ -224,29 +229,12 @@
 	</search>
 
 	{#if !data.executed}
-		<EmptyState
-			class="search-empty"
-			icon={SearchIcon}
-			headingLevel={2}
-			title={t('search.emptyHeading')}
-		>
-			<div class="grid gap-4">
-				<ul class="tips grid gap-2 text-[13.5px] text-muted-foreground" role="list">
-					<li>
-						{t('search.tipNotes')} <code class={codeClass}>{t('search.tipNotesExample')}</code>
-					</li>
-					<li>
-						{t('search.tipForms')} <code class={codeClass}>{t('search.tipFormsExample')}</code>
-					</li>
-					<li>{t('search.tipUrl')} <code class={codeClass}>sveltejs/kit</code></li>
-					<li>{t('search.tipQuotes')} <code class={codeClass}>"local first" -react</code></li>
-				</ul>
-				<p class="kbd-hint inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-					<Kbd>/</Kbd>
-					{t('search.slashHint')}
-				</p>
-			</div>
-		</EmptyState>
+		<SearchStart
+			userId={data.user.id}
+			sections={data.sections}
+			counts={data.sectionCounts}
+			sites={data.sites}
+		/>
 	{:else if data.items.length === 0}
 		<EmptyState
 			class="search-empty"
@@ -293,6 +281,7 @@
 						currentUserId={data.user.id}
 						isAdmin={data.user.role === 'admin'}
 						actionBase="/search"
+						dated
 						returnTo={currentReturnTo}
 						priorityImage={index < 2}
 						highlightTerms={terms}

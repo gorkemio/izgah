@@ -689,8 +689,7 @@ test.describe('Milestone M5 — Web Feed, Sections & Native Platform UI', () => 
 					requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 				})
 		);
-		await loadMoreLink.click();
-
+		// The next page loads by itself before the end of the list (izgah-ui-v6.md §17.2).
 		await expect(page.locator('article.share-card')).toHaveCount(27);
 		await expect(loadMoreLink).toBeHidden();
 

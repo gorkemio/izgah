@@ -9,7 +9,13 @@
 -->
 <script lang="ts">
 	import { t } from '#lib/i18n/index.ts';
-	import { formatDate, formatDateTime, formatShortDate, formatTime } from '#lib/format/date.ts';
+	import {
+		formatDate,
+		formatDateTime,
+		formatShortDate,
+		formatTime,
+		formatWhen
+	} from '#lib/format/date.ts';
 	import { freshShare } from '#lib/client/fresh-share.svelte.ts';
 	import { copyText } from '#lib/client/copy.ts';
 	import { toasts } from '#lib/client/toast.svelte.ts';
@@ -59,6 +65,8 @@
 		 * the link, attribution and resource actions are left out.
 		 */
 		compact?: boolean;
+		/** Shows the day with the time, where no day heading stands above. */
+		dated?: boolean;
 	}
 
 	let {
@@ -75,7 +83,8 @@
 		unseen = false,
 		selected = false,
 		highlightTerms = [],
-		compact = false
+		compact = false,
+		dated = compact
 	}: Props = $props();
 
 	let articleEl = $state<HTMLElement | null>(null);
@@ -176,6 +185,35 @@
 			articleEl?.focus({ preventScroll: true });
 		}
 	}
+
+	let menu = $state<ReturnType<typeof PopoverPanel>>();
+
+	/**
+	 * A right click beside the links opens the card's own menu at the pointer (izgah-ui-v6.md §17.2).
+	 * Links, selected text and touch keep the browser's menu, and so does Shift.
+	 */
+	function handleContextMenu(event: PointerEvent | MouseEvent): void {
+		const target = event.target as Element;
+		if (
+			event.defaultPrevented ||
+			event.shiftKey ||
+			('pointerType' in event && event.pointerType === 'touch') ||
+			target.closest('a, button, input, textarea, select, form, dialog, [popover]') ||
+			!window.getSelection()?.isCollapsed
+		) {
+			return;
+		}
+		event.preventDefault();
+		loadDialogs();
+		const { clientX, clientY } = event;
+		const open = () => menu?.openAt(clientX, clientY);
+		if (event.buttons === 0) {
+			open();
+			return;
+		}
+		// On macOS and Linux the button is still down, and releasing it would dismiss the menu.
+		window.addEventListener('pointerup', () => setTimeout(open), { once: true });
+	}
 </script>
 
 {#snippet sectionLinks()}
@@ -213,6 +251,7 @@
 		data-post
 		data-url={item.rawUrl}
 		data-resource-id={item.resource.id}
+		oncontextmenu={handleContextMenu}
 	>
 		{#if !compact}
 			<div class="link-attachment" class:is-quote={isQuote}>
@@ -311,7 +350,10 @@
 						<span class="sr-only">
 							{t('share.sharedAt', { date: formatDate(item.createdAt) })}
 						</span>
-						<time datetime={item.createdAt}>{formatTime(item.createdAt)}</time>
+						<!-- Under a day's heading the time is enough; the share history has no days. -->
+						<time datetime={item.createdAt}>
+							{dated ? formatWhen(item.createdAt) : formatTime(item.createdAt)}
+						</time>
 					</a>
 				</p>
 				{#if item.sections.length > 0}
@@ -388,6 +430,7 @@
 						onfocusin={loadDialogs}
 					>
 						<PopoverPanel
+							bind:this={menu}
 							triggerLabel={t('share.actions')}
 							iconOnly
 							triggerClass="card-menu-trigger"

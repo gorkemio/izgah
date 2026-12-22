@@ -1,3 +1,9 @@
+<!--
+  The keyboard shortcuts; pressing one lights its row, so the sheet can be tried out.
+
+  The lit row adapted from xevrion/ui-lab src/lab/components/shortcut-sheet.tsx (MIT, © 2026 Yash
+  Bavadiya); found via https://21st.dev/@xevrion/components/xevrion-shortcut-sheet
+-->
 <script lang="ts">
 	import DialogHeader from '#lib/components/platform/DialogHeader.svelte';
 	import { t } from '#lib/i18n/index.ts';
@@ -14,6 +20,28 @@
 	let { open = $bindable(false), preference, hasPosts }: Props = $props();
 
 	const titleId = 'keyboard-help-title';
+
+	/** The key just pressed: its row lights up, so the sheet can be tried out while it is open. */
+	let pressed = $state<string | null>(null);
+	let released: ReturnType<typeof setTimeout> | undefined;
+
+	$effect(() => {
+		if (!open) return;
+		const onKeydown = (event: KeyboardEvent) => {
+			const command = event.metaKey || event.ctrlKey;
+			const key = event.key === ' ' ? t('help.spaceKey') : event.key;
+			pressed =
+				command && key.toLowerCase() === 'k' ? 'Ctrl+K' : command || event.altKey ? null : key;
+			clearTimeout(released);
+			released = setTimeout(() => (pressed = null), 900);
+		};
+		window.addEventListener('keydown', onKeydown);
+		return () => {
+			window.removeEventListener('keydown', onKeydown);
+			clearTimeout(released);
+			pressed = null;
+		};
+	});
 
 	const alwaysRows = [{ keys: ['⌘K', 'Ctrl+K'], action: t('help.openPalette') }];
 
@@ -52,7 +80,7 @@
 				</thead>
 				<tbody>
 					{#each alwaysRows as row (row.action)}
-						<tr>
+						<tr class:is-pressed={pressed !== null && row.keys.includes(pressed)}>
 							<td class="key-cell">
 								{#each row.keys as key, index (key)}
 									{#if index > 0}<span class="sep">/</span>{/if}<kbd class="kbd">{key}</kbd>
@@ -86,7 +114,7 @@
 				</thead>
 				<tbody>
 					{#each singleKeyRows as row (row.action)}
-						<tr>
+						<tr class:is-pressed={pressed !== null && row.keys.includes(pressed)}>
 							<td class="key-cell">
 								{#each row.keys as key, index (key)}
 									{#if index > 0}<span class="sep">/</span>{/if}<kbd class="kbd">{key}</kbd>
@@ -144,6 +172,16 @@
 		padding: var(--space-2) var(--space-1);
 		vertical-align: middle;
 		border-block-end: 1px solid var(--border);
+	}
+
+	/* The answer to a key press, at once; it fades when the key has been read. */
+	.keys tr {
+		transition: background-color 300ms var(--ease);
+	}
+
+	.keys tr.is-pressed {
+		background: color-mix(in oklab, var(--primary) 12%, transparent);
+		transition-duration: 0ms;
 	}
 
 	.keys tbody tr:last-child td {
