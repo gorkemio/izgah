@@ -32,7 +32,6 @@ export interface V5Tokens {
 
 export interface KunyeTokens {
 	palettes: Record<Scheme, Record<PaletteName, Palette>>;
-	accent: Record<Scheme, Palette>;
 	v5: V5Tokens;
 }
 
@@ -86,36 +85,12 @@ function rule(selectors: string[], lines: string[], indent: string): string {
 	return [`${indent}${selectors.join(`,\n${indent}`)} {`, ...lines, `${indent}}`].join('\n');
 }
 
-/** Web app: per-scheme palette slots (--light-*, --dark-*) that tokens.css maps with light-dark(). */
+/** Web app: per-scheme palette slots (--v5-light-*, --v5-dark-*) that tokens.css maps. */
 export function renderAppPalette(tokens: KunyeTokens): string {
 	const inner = '\t\t';
 	const blocks: string[] = [];
-	for (const scheme of ['light', 'dark'] as const) {
-		for (const name of ['default', 'contrast'] as const) {
-			const selectors =
-				name === 'default'
-					? [':root', `[data-${scheme}-theme='default']`]
-					: [`[data-${scheme}-theme='contrast']`];
-			blocks.push(
-				rule(selectors, declarations(`${scheme}-`, tokens.palettes[scheme][name], inner), '\t')
-			);
-		}
-	}
-	const accent: string[] = [];
-	for (const scheme of ['light', 'dark'] as const) {
-		const values = tokens.accent[scheme];
-		accent.push(
-			`${inner}--accent-${scheme}: var(--${scheme}-link);`,
-			`${inner}--on-accent-${scheme}: ${values['on-accent']};`,
-			`${inner}--accent-soft-${scheme}: ${values['accent-soft']};`,
-			`${inner}--accent-text-${scheme}: var(--${scheme}-link);`,
-			`${inner}--accent-border-${scheme}: ${values['accent-border']};`
-		);
-	}
-	blocks.push(rule([':root', '.theme-preview'], accent, '\t'));
 
-	// UI v5: --v5-light-* and --v5-dark-* slots, mapped with light-dark() in tokens.css. The default
-	// theme applies to :root; [data-v5-theme] lets the theme lab render the other candidates.
+	// The default theme applies to :root; [data-v5-theme] lets the theme lab render the others.
 	const v5Slots = (palette: (scheme: Scheme) => Palette) => v5SchemeSlots(palette, inner);
 	const theme = tokens.v5.default;
 	blocks.push(

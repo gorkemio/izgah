@@ -126,18 +126,6 @@
 			}
 		}
 	},
-	"accent": {
-		"light": {
-			"on-accent": "#ffffff",
-			"accent-soft": "#eef1fc",
-			"accent-border": "#c3cdf5"
-		},
-		"dark": {
-			"on-accent": "#0b1028",
-			"accent-soft": "#172142",
-			"accent-border": "#2a3a6e"
-		}
-	},
 	"v5": {
 		"$comment": "UI v5 \"Fener\" (docs/designs/izgah-ui-v5.md §2, §3). One neutral system with hairline borders; themes differ only in their accent and analogous gradient. \"default\" is the theme the app ships.",
 		"default": "jade",
