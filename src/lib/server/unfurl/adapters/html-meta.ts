@@ -1,4 +1,5 @@
 import { Parser } from 'htmlparser2';
+import { env } from '#lib/server/env.ts';
 import { MAX_JSON_LD_CHARS, pageProviderMeta } from '#lib/server/unfurl/adapters/page-facts.ts';
 import { MAX_BODY_HTML_BYTES, ReadableTextCollector } from '#lib/server/unfurl/extract-text.ts';
 import { asciiLower } from '#lib/server/links/canonicalize.ts';
@@ -17,6 +18,14 @@ import {
 } from './types';
 
 const CHARSET_PRESCAN_BYTES = 4096;
+
+/**
+ * Sites with several languages answer in the instance's. Without the header the HTTP client sends
+ * `*`, and some sites then pick any language.
+ */
+function acceptLanguage(): string {
+	return env.DEFAULT_LOCALE === 'en' ? 'en,*;q=0.5' : `${env.DEFAULT_LOCALE},en;q=0.8,*;q=0.5`;
+}
 
 function normalizeCharsetLabel(rawLabel: string | null | undefined): string | null {
 	if (!rawLabel) {
@@ -161,7 +170,8 @@ export async function fetchHtmlMetadata(
 		allowEarlyStopExceedingContentLength: true,
 		headers: {
 			...options.safeFetchOptions?.headers,
-			Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1'
+			Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+			'Accept-Language': acceptLanguage()
 		}
 	});
 
