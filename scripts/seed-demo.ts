@@ -20,6 +20,7 @@ import {
 	curatorPicks,
 	linkShareSections,
 	linkShares,
+	notifications,
 	resourceComments,
 	resourceLikes,
 	sections,
@@ -310,25 +311,48 @@ async function main(): Promise<void> {
 					.insert(linkShareSections)
 					.values(share.sections.map((section) => ({ shareId, sectionId: sectionIds[section] })));
 			}
+			const notify = async (
+				kind: 'like' | 'comment',
+				actor: MemberKey,
+				to: Iterable<MemberKey>,
+				createdAt: Date,
+				commentId?: string
+			) => {
+				const rows = [...to]
+					.filter((key) => key !== actor)
+					.map((key) => ({
+						recipientUserId: members[key],
+						actorUserId: members[actor],
+						resourceId: id,
+						commentId,
+						kind,
+						createdAt,
+						// Yesterday's have been read, today's are new.
+						readAt: createdAt.getTime() < midnight ? new Date(createdAt.getTime() + HOUR) : null
+					}));
+				if (rows.length > 0) await tx.insert(notifications).values(rows);
+			};
+			const involved = new Set([share.author]);
 			for (const [i, [author, body]] of comments.entries()) {
 				const commentedAt = new Date(createdAt.getTime() + (i + 1) * commentGap);
+				const commentId = `${PREFIX}comment-${id.slice(`${PREFIX}resource-`.length)}-${i + 1}`;
 				await tx.insert(resourceComments).values({
-					id: `${PREFIX}comment-${id.slice(`${PREFIX}resource-`.length)}-${i + 1}`,
+					id: commentId,
 					resourceId: id,
 					authorId: members[author],
 					body,
 					createdAt: commentedAt,
 					updatedAt: commentedAt
 				});
+				await notify('comment', author, involved, commentedAt, commentId);
+				involved.add(author);
 			}
-			if (likers.length > 0) {
-				await tx.insert(resourceLikes).values(
-					likers.map(({ key }) => ({
-						resourceId: id,
-						userId: members[key],
-						createdAt: new Date(createdAt.getTime() + random() ** 2 * Math.min(age, 2 * DAY))
-					}))
-				);
+			for (const { key } of likers) {
+				const likedAt = new Date(createdAt.getTime() + random() ** 2 * Math.min(age, 2 * DAY));
+				await tx
+					.insert(resourceLikes)
+					.values({ resourceId: id, userId: members[key], createdAt: likedAt });
+				await notify('like', key, [share.author], likedAt);
 			}
 		});
 		ids.set(share.url, id);

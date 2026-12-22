@@ -143,7 +143,7 @@ Tokens: `--ease-out: cubic-bezier(.23, 1, .32, 1)`, `--ease-move: cubic-bezier(.
 | :--- | :--- | :--- | :--- |
 | Press | `scale(.97)` | 120 ms | none |
 | Like | one pop to 1.15, the count rolls | ≤ 300 ms | colour and count |
-| Copy | icon cross-fades to a check from `scale(.8)`, back after 1.5 s; an error state too | 150 ms | icon swap |
+| Copy | icon and word cross-fade to a check from `scale(.6)`, back after 2 s; an error state too | 150 ms | icon swap |
 | Menu, popover | from the trigger, .96 → 1 with opacity; exit faster | 180 / 140 ms | opacity ≤ 100 ms |
 | Dialog | .96 → 1 with opacity, backdrop fades | 220 / 180 ms | opacity |
 | Reading pane | 16 px slide with opacity; crossfade when the entry changes | 240 ms | instant |
@@ -161,11 +161,13 @@ Tokens: `--ease-out: cubic-bezier(.23, 1, .32, 1)`, `--ease-move: cubic-bezier(.
 ## 7. Shell and layout
 
 *   **≥ 1280 px:** rail · board and feed · side column. The reading pane is not open by default (2026-12-22): it takes the side column's place when an entry is opened and gives it back when it closes (§18.2).
-*   **Rail:** solid, one step dimmer than the page; sections with their `SectionMark`.
+*   **Rail:** solid, one step dimmer than the page; sections with their `SectionMark` and their number of links. The highlight glides to the row under the pointer, and the active line runs from the old page's row to the new one's.
 *   **Mobile:** glass top bar with a hairline on scroll; the tab bar becomes a floating glass capsule inside the safe area, with a sliding indicator, hiding on scroll down and returning on scroll up.
 *   **Navigation trail:** a 2 px jade line along the top while a navigation takes longer than 150 ms.
-*   **Toasts:** bottom right from 768 px, above the tab bar on mobile; at most three visible, stacked with depth; an icon per tone; entry and exit motion.
-*   **Command palette:** glass; rows with site icon, type glyph, avatar and pick badge; a preview column (media frame and facts) from 1024 px; recent searches; no opening animation.
+*   **Toasts:** bottom right from 768 px, above the tab bar on mobile; at most three visible, stacked with depth; an icon per tone; entry and exit motion. The stack opens under the pointer, the focus or a touch, and its clocks stop while it is open.
+*   **Notifications:** a panel beside the bell with "All" and "Unread", grouped by day, each row with the member's face and a glyph for what they did. Opening the panel clears the count; closing it (or following a row) marks what it showed as read, up to the newest row it listed, so a notification that arrives meanwhile stays unread. The dots stay until then.
+*   **Overlays of the shell:** the notification panel and the account menu are native popovers with anchor positioning (`PopoverPanel`), not Bits UI, which takes about 24 kB out of the start-up JavaScript.
+*   **Command palette:** glass; rows of one height with a site icon, section mark or glyph; a preview column (cover, facts, or the section's or site's numbers) from 1024 px; no opening animation. Empty, it offers recent searches, sections, popular sites and actions. A strong match among sections and actions stands above the links. Recent searches live in the browser per member, only for searches that led somewhere, and signing out or "Clear recent" removes them.
 
 ## 8. Screens
 
@@ -258,6 +260,8 @@ The browser extensions (the other half of M8) are not part of these waves.
 *   **2026-12-21 (M2, components):** `MediaFrame` owns every stored image (link card, picks, reading pane, resource page). It keeps the stored ratio, shows the placeholder colour (and a micro placeholder at 1.08 scale) until the image is decoded, draws its edge as a −1 px outline so forced colours keep it, fades in over 240 ms only when the image was not decoded at hydration, and reports a failure so the caller falls back. It is adapted from interior's blur-up image, whose blur-and-saturate "develop" became an opacity fade (v5 §7); the placeholder props wait for M3's `resource.media`. `SiteIcon` replaces three copies, and its letter tile takes the icon's tone once M3 stores one. `EmptyState`, composed from the shadcn-svelte Empty parts, is a glyph tile, one sentence, an optional quieter line and at most one action; `sm` sits in panels, popovers and threads and `inset` drops the dashed frame. It replaces eleven variants. Dialogs that are not confirmations get `DialogHeader`: the title and an X button that keeps the dialog's own accessible name ("Kapat", "Düzenlemeyi kapat"). Confirmation dialogs keep their title and Cancel button, and dialog motion stays with M5. Toasts get an icon per tone (none for neutral) that carries the colour while the text stays at full contrast; they sit bottom right from 768 px, with a 12 px radius and the material shadow, and the stack and motion stay with M2b. One `.data-table` style in the component layer serves the six admin tables, which tune it with `--table-cell-align`, `--table-cell-pad`, `--table-label-width` and `--table-stack-align`. `watchFieldValidity` replaces five copies of the inline validation code. Feed JavaScript grew from 162.8 to 169.7 kB (7.5 kB room): the shared components land in eleven small start-up chunks, and merging small start-up chunks with Rolldown's `codeSplitting` groups is the lever if M2b needs room. CSS fell from 53.7 to 51.2 kB.
 *   **2026-12-22 (the living board):** the maintainer found the result still too plain and asked for a fuller site with bolder motion. Decided: no React (Svelte plus the React-free parts of `motion`); the app first, then izgah.com; the home page becomes a living board above the feed; colour from content with bold motion. §18 records it.
 *   **2026-12-22 (lab choices closed):** there is no separate lab; the home page itself is reviewed. Pinned: tint strength 8 %; the cover tile motif is a pattern (§18.3); the current cool neutrals; card form §18.3; the side column gives way to the reading pane (§18.2); hover highlight, avatar fan and picks cover preview are adopted; the theme switch is a circular reveal (`clip-path`, an exception to v5 §7). Shadow and edge strength and the glass header stay as built unless the review changes them.
+*   **2026-12-22 (wave 1 approved):** the maintainer approved the new home page in light and dark, desktop and mobile. Waves 2 to 5 follow without another stop; every wave ends with screenshots.
+*   **2026-12-22 (wave 2, the shell):** §7 and §17.2 describe what was built. Kit components that no page uses are kept out of Tailwind's scan (`@source not` in `src/app.css`, guarded by `tests/unit/css-sources.test.ts`), because their class names went into every page's CSS. The feed route is at 150.6 kB of 177.2 (174.9 before the shell's popovers became native) and CSS at 53.1 kB of 60. The e2e server has its own Vite cache (`node_modules/.vite-e2e`), because sharing one with a running `pnpm dev` replaced that server's modules and broke open pages. Left for wave 3, next to the screens they belong to: load more, the new-links pill, the card context menu, the keyboard help sheet, tooltip delays, and Undo after "Mark all as read".
 
 ## 16. Research summary
 
@@ -289,13 +293,13 @@ Numbers are 21st.dev component ids. Licences were checked on 2026-12-21 and are 
 | `ui/nav-tabs`: settings sub-navigation, admin pages | 49942 sliding tabs, xevrion/ui-lab | MIT | A hover pill that appears where the pointer is; an underline whose edges follow two springs (`translateX`, `scaleX`), rendered on the server; links with `aria-current`, not tab roles | M2 |
 | `MediaFrame` | blur-up image, ddoemonn/interior | MIT | The image shows after `img.decode()`; no fade for a cached image; the placeholder is scaled to 1.08 to hide its blurred edge | M2 |
 | Copy | 23529 copy button, ddoemonn/interior | MIT | Copied and error states; an `execCommand` fallback where the Clipboard API is missing (instances served over plain HTTP), through one `copyText()` helper | M2b |
-| Like | 23534 like burst, ddoemonn/interior | MIT | Taps within 400 ms make one request; a request in flight is cancelled; errors roll back; the count's width is reserved. No sparks | M2b |
-| Counters | 51357 number roll, assistant-ui | MIT | Digits roll in CSS only (`@property`, `mod()`), formatted with `Intl`; the server renders the plain value; replaces `AnimatedNumber` | M2b |
+| Like | 23534 like burst, ddoemonn/interior | MIT | The tap shows at once and errors roll back. One request at a time: taps meanwhile only change the wish, and the last one is sent when the answer differs from it, so no answer can arrive out of order. No timer, no cancelled requests, no sparks | M2b |
+| Counters | 51357 number roll, assistant-ui | MIT | Every digit is a strip of ten that moves with `transform`; formatted with `Intl`; the server renders the final value; screen readers get the plain number; replaces `AnimatedNumber` | M2b |
 | Load more | 23540 load more, ddoemonn/interior | MIT | Loads 600 px ahead at most three times, then hands back to the button; all four states share one cell, so nothing jumps | M2b |
 | New-links pill | 23546 new items pill, ddoemonn/interior | MIT | Springs in and leaves in 160 ms; the announcement waits 700 ms; rows inserted above keep the scroll position | M2b |
 | Skeletons | 23557 skeleton swap, ddoemonn/interior | MIT | Not shown before 120 ms; once shown, stays at least 380 ms | M2b |
 | Keyboard help | 49922 shortcut sheet, xevrion/ui-lab | MIT | Searchable groups; pressing a listed shortcut lights its row; opens in 150 ms, closes in 100 ms | M2b |
-| ⌘K behaviour | 46702 command menu, uibrik | MIT | Ranking (substring, then word start, then letters in order), recents, scope pills that point to matches in the other scope, nested pages, key sequences, IME-safe input, `aria-live` results | M2b |
+| ⌘K behaviour | 46702 command menu, uibrik | Reference | Ranking (word start, then substring, then letters in order), recents, a way out of a scope without matches, IME-safe input, `aria-live` results. No nested pages or key sequences: `g` and the rest already have their own shortcuts | M2b |
 | Menus, card context menu | 23560 context menu, ddoemonn/interior | MIT | Opens from the pointer; typeahead; long press on touch; .96 → 1 in, .98 out. The context menu offers the ⋯ menu's actions | M2b |
 | Toasts | Sonner | MIT | Three visible, stacked with depth; our toaster stays (v5 §1.2) | M2b |
 | Mobile tab bar | 52886 tab bar, xevrion/ui-lab; 23532 hide on scroll, ddoemonn/interior | MIT | A sliding pill, outline-to-filled icons, a .96 press; hides after 14 px down and returns after 10 px up, always visible in the top 24 px, ignores iOS overscroll, holds while a menu is open | M2b |
@@ -305,6 +309,7 @@ Numbers are 21st.dev component ids. Licences were checked on 2026-12-21 and are 
 | Reading pane | 46472 artifact panel, chatcn | Reference | Resizable and remembered in a cookie, so the server renders the width; a 16 px slide in 280 ms, out in 200 ms; a bottom sheet below 768 px. The handle is ours (`role="separator"`, arrow keys) | M4 |
 | One gliding tooltip on the action bar | 50360 tooltip group, xevrion/ui-lab | MIT | The bubble glides between buttons, the label arrives from the direction of travel, quiet after a press or Escape | M4 |
 | Hover highlight in the rail and menus | 39507 fluid hover highlight, SmoothUI | MIT | The highlight glides within a list, fades in fresh on return and out in 80 ms | M5 |
+| Notification bell | notification bell, xevrion/ui-lab | MIT | The bell swings once when the count grows; the count rolls; the panel's rows and dots | Wave 2 |
 | Cover zoom | 54024 morphing dialog, GooseUI; 39859 lightbox, Kokonut UI (free) | MIT | Native `<dialog>` with a two-way view transition, names set only during it; drag down to dismiss; focus returns | M6 |
 | Share history, notification day groups | 35051 timeline, kuratlielia/uiarc | MIT | Sticky day labels, `<time>` in `APP_TIME_ZONE`, a rail drawn with `scaleY`, arrow keys between rows | M6 |
 | Comments | 26900 comment thread, RMahammad/motiq | MIT | Pending, then sent, or failed with Retry; the key stays when the real id arrives, so focus stays (on `use:enhance`) | M6 |
@@ -409,7 +414,7 @@ Every entry reads in the same order: the link (its picture, then its facts, titl
 | List highlight | Glides to the row under the pointer, fades out when it leaves | spring / 80 ms | static |
 | Own new share | The composer folds, the card leaves it and lands in its place, with a jade trail behind it | 600 ms | appears in place |
 | Any page to any page | The page changes with a short directional fade while the rail stays still; a link's cover and title flow into its page and back to where it was opened | 270 ms, 340 ms for the cover | none |
-| Theme switch (wave 2) | The new theme opens as a circle from the control (`clip-path`) | 400 ms | cross-fade or none |
+| Theme switch | The new theme opens as a circle from the control (`clip-path`) | 400 ms | none |
 
 Rules:
 
