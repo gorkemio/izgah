@@ -2,23 +2,17 @@
 	import { t } from '#lib/i18n/index.ts';
 	import { preloadData } from '$app/navigation';
 	import { MediaQuery } from 'svelte/reactivity';
-	import MediaFrame from '#lib/components/media/MediaFrame.svelte';
+	import ResourceHero from '#lib/components/resource/ResourceHero.svelte';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.ts';
 	import { SkeletonGate } from '#lib/client/skeleton-gate.svelte.ts';
-	import CopyButton from '#lib/components/ui/CopyButton.svelte';
-	import ExternalLink from '@lucide/svelte/icons/external-link';
-	import Heart from '@lucide/svelte/icons/heart';
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import Award from '@lucide/svelte/icons/award';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import X from '@lucide/svelte/icons/x';
 	import { formatWhen } from '#lib/format/date.ts';
-	import type { ContentType, ProviderMeta, UnfurlStatus } from '#lib/types/domain.ts';
-	import { resourceFacts } from '#lib/format/kunye.ts';
-	import { linkTitle } from '#lib/format/title.ts';
+	import type { LikeSnapshot } from '#lib/client/like.svelte.ts';
 	import type { FeedShareItem } from '#lib/types/feed.ts';
 	import type { CuratorPickSummary } from '#lib/types/picks.ts';
 
@@ -50,24 +44,7 @@
 	}
 
 	interface PeekResourceData {
-		resource: {
-			id: string;
-			canonicalUrl: string;
-			domain: string;
-			contentType: ContentType;
-			unfurlStatus: UnfurlStatus;
-			title: string | null;
-			description: string | null;
-			siteName: string | null;
-			providerMeta: ProviderMeta | null;
-			thumbnailAssetKey: string | null;
-			thumbnailWidth: number | null;
-			thumbnailHeight: number | null;
-			siteIconAssetKey?: string | null;
-			likeCount: number;
-			commentCount: number;
-			likedByViewer: boolean;
-		};
+		resource: FeedShareItem['resource'];
 		originalShareDeleted: boolean;
 		aiSummary?: string | null;
 		curatorPick?: CuratorPickSummary | null;
@@ -78,9 +55,11 @@
 	interface Props {
 		item: FeedShareItem | null;
 		onClose: () => void;
+		/** A like given here, for the card in the feed. */
+		onLike: (resourceId: string, answer: LikeSnapshot) => void;
 	}
 
-	let { item, onClose }: Props = $props();
+	let { item, onClose, onLike }: Props = $props();
 
 	/*
 	 * Reading pane (docs/designs/izgah-ui-v4.md §3): from 1280px the dialog opens non-modally as a
@@ -91,7 +70,6 @@
 	let docked = $state(false);
 
 	let dialogEl = $state<HTMLDialogElement | null>(null);
-	let imgFailed = $state(false);
 
 	let status = $state<'idle' | 'loading' | 'ready' | 'error'>('idle');
 	const gate = new SkeletonGate(() => status === 'loading');
@@ -101,8 +79,6 @@
 
 	const titleId = 'side-peek-dialog-title';
 	const resource = $derived(detail?.resource ?? item?.resource ?? null);
-	const displayTitle = $derived(resource ? linkTitle(resource) : t('peek.fallbackTitle'));
-	const showThumbnail = $derived(Boolean(resource?.thumbnailAssetKey && !imgFailed));
 	const recentComments = $derived(detail ? detail.comments.slice(-5) : []);
 	const hasHiddenComments = $derived(detail ? detail.comments.length > 5 : false);
 
@@ -120,11 +96,9 @@
 			status = 'idle';
 			detail = null;
 			errorMessage = null;
-			imgFailed = false;
 			return;
 		}
 
-		imgFailed = false;
 		if (!el.open) {
 			docked = wide.current;
 			if (docked) {
@@ -266,102 +240,32 @@
 		</header>
 
 		<div class="peek-body grid content-start gap-6 overflow-y-auto overscroll-contain p-5">
-			<!-- Same order as the resource hero (izgah-ui-v5.md §5.3). -->
-			<section class="grid gap-3.5">
-				<p class="flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
-					<span class="min-w-0 truncate tabular-nums">{resourceFacts(resource).join(' · ')}</span>
-				</p>
-				<h2 id={titleId} class="peek-title text-xl leading-snug font-semibold tracking-[-0.015em]">
-					{displayTitle}
-				</h2>
+			<ResourceHero
+				{resource}
+				{titleId}
+				headingLevel={2}
+				originalShareDeleted={detail?.originalShareDeleted}
+				aiSummary={detail?.aiSummary}
+				actionBase="/"
+				commentsHref="/resources/{resource.id}#comments"
+				onLike={(answer) => onLike(resource.id, answer)}
+			/>
 
-				{#if showThumbnail && resource.thumbnailAssetKey}
-					<MediaFrame
-						class="rounded-lg"
-						ratio="1200 / 630"
-						src="/media/thumbnails/{encodeURIComponent(resource.thumbnailAssetKey)}"
-						width={resource.thumbnailWidth ?? 1200}
-						height={resource.thumbnailHeight ?? 630}
-						loading="eager"
-						onfail={() => {
-							imgFailed = true;
-						}}
-					/>
-				{/if}
-
-				{#if resource.description}
-					<p class="text-[14px] leading-relaxed text-muted-foreground">{resource.description}</p>
-				{/if}
-
-				{#if detail?.curatorPick}
-					<!-- The curator's note, read-only here (docs/designs/izgah-curator-picks.md §2.4). -->
-					<div class="peek-curator-pick grid gap-1.5 rounded-lg border border-hairline p-3">
-						<span class="inline-flex items-center gap-1.5 text-[12px] font-medium">
-							<Award class="size-3.5 text-primary" aria-hidden="true" />
-							{t('picks.badge')}
-						</span>
-						{#if detail.curatorPick.note}
-							<p class="text-[13.5px] leading-relaxed text-pretty italic">
-								{detail.curatorPick.note}
-							</p>
-						{/if}
-						<span class="text-[12px] text-muted-foreground">
-							{t('picks.pickedBy', { name: detail.curatorPick.curator.name })}
-						</span>
-					</div>
-				{/if}
-
-				{#if detail?.aiSummary}
-					<div class="ai-summary grid gap-1.5 rounded-lg border border-hairline bg-muted/50 p-3">
-						<span
-							class="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"
-						>
-							<Sparkles class="size-3.5" aria-hidden="true" />
-							{t('resource.aiSummary')}
-						</span>
-						<p class="text-[13.5px] leading-relaxed">{detail.aiSummary}</p>
-					</div>
-				{/if}
-
-				<div class="flex flex-wrap items-center gap-2">
-					<a
-						href={item.rawUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						class={buttonVariants({ size: 'sm' })}
-					>
-						<ExternalLink aria-hidden="true" />
-						{t('resource.visit')}
-					</a>
-					<CopyButton
-						class={buttonVariants({ variant: 'outline', size: 'sm' })}
-						text={item.rawUrl}
-						label={t('link.copyLabel', { title: displayTitle })}
-					/>
-					<div
-						class="ms-auto inline-flex items-center gap-3 text-[12.5px] text-muted-foreground tabular-nums"
-					>
-						<span
-							class="inline-flex items-center gap-1"
-							title={t('common.likeCount', { count: resource.likeCount })}
-						>
-							<Heart class="size-3.5" aria-hidden="true" />
-							<span class="sr-only">{t('common.likeCount', { count: resource.likeCount })}</span>
-							<span aria-hidden="true">{resource.likeCount}</span>
-						</span>
-						<span
-							class="inline-flex items-center gap-1"
-							title={t('common.commentCount', { count: resource.commentCount })}
-						>
-							<MessageCircle class="size-3.5" aria-hidden="true" />
-							<span class="sr-only">
-								{t('common.commentCount', { count: resource.commentCount })}
-							</span>
-							<span aria-hidden="true">{resource.commentCount}</span>
-						</span>
-					</div>
+			{#if detail?.curatorPick}
+				<!-- The curator's note, read-only here (docs/designs/izgah-curator-picks.md §2.4). -->
+				<div class="peek-curator-pick grid gap-1.5 rounded-xl border border-hairline p-3.5">
+					<span class="inline-flex items-center gap-1.5 text-[12px] font-medium">
+						<Award class="size-3.5 text-primary" aria-hidden="true" />
+						{t('picks.badge')}
+					</span>
+					{#if detail.curatorPick.note}
+						<p class="text-[14px] leading-relaxed text-pretty italic">{detail.curatorPick.note}</p>
+					{/if}
+					<span class="text-[12px] text-muted-foreground">
+						{t('picks.pickedBy', { name: detail.curatorPick.curator.name })}
+					</span>
 				</div>
-			</section>
+			{/if}
 
 			{#if gate.visible}
 				<div

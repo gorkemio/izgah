@@ -4,6 +4,7 @@ import {
 	MAX_SEARCH_OFFSET,
 	searchResources
 } from '#lib/server/search/service.ts';
+import { listPopularSites } from '#lib/server/search/popular-sites.ts';
 import { _feedShareActions } from '../+page.server';
 import type { PageServerLoad } from './$types';
 
@@ -32,7 +33,9 @@ export const load: PageServerLoad = async ({ depends, locals, url }) => {
 	});
 
 	return {
-		...searchResult
+		...searchResult,
+		// Before a search, the page offers places to start from (izgah-ui-v6.md §8).
+		sites: searchResult.executed ? [] : await listPopularSites(8)
 	};
 };
 

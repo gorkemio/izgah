@@ -1,7 +1,10 @@
 <!--
   A button and the panel it opens, on the native Popover API: the panel lives in the top layer, closes
   on a click outside or Escape and returns focus to the button. It opens from the button's corner
-  (izgah-ui-v6.md §6).
+  (izgah-ui-v6.md §6), or from the pointer with `openAt`.
+
+  Placement of `openAt` adapted from ddoemonn/interior components/interior/context-menu.tsx (MIT,
+  © 2026 ozzy); found via https://21st.dev/@ddoemonn/components/context-menu
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -50,9 +53,40 @@
 	let triggerEl = $state<HTMLButtonElement | null>(null);
 	let panelEl = $state<HTMLDivElement | null>(null);
 	let detachOpenListeners: (() => void) | null = null;
+	/** Where the pointer asked for the panel, when it opens as a context menu. */
+	let point: { x: number; y: number } | null = null;
 
 	/** How far the trigger may scroll away before its panel closes, in pixels. */
 	const SCROLL_SLACK = 24;
+
+	/**
+	 * Opens the panel at the pointer, as a context menu. Focus goes to its first action and returns
+	 * when it closes.
+	 */
+	export function openAt(x: number, y: number): void {
+		if (!panelEl || panelEl.matches(':popover-open')) {
+			return;
+		}
+		point = { x, y };
+		panelEl.showPopover();
+		positionAtPoint();
+		panelEl.querySelector<HTMLElement>('a[href], button')?.focus({ preventScroll: true });
+	}
+
+	function positionAtPoint(): void {
+		if (!point || !panelEl) {
+			return;
+		}
+		const padding = 8;
+		const { offsetWidth: width, offsetHeight: height } = panelEl;
+		const left = point.x + width > window.innerWidth - padding ? point.x - width : point.x;
+		const top = point.y + height > window.innerHeight - padding ? point.y - height : point.y;
+		panelEl.style.setProperty('position-area', 'none');
+		panelEl.style.setProperty('position-try-fallbacks', 'none');
+		panelEl.style.left = `${Math.round(Math.max(padding, left))}px`;
+		panelEl.style.top = `${Math.round(Math.max(padding, top))}px`;
+		panelEl.style.transformOrigin = `${top < point.y ? 'bottom' : 'top'} ${left < point.x ? 'right' : 'left'}`;
+	}
 
 	function closePopover(): void {
 		if (panelEl && typeof panelEl.hidePopover === 'function') {
@@ -65,7 +99,7 @@
 	}
 
 	function positionFallbackPanel(): void {
-		if (!triggerEl || !panelEl || typeof CSS === 'undefined') {
+		if (!triggerEl || !panelEl || point || typeof CSS === 'undefined') {
 			return;
 		}
 		if (CSS.supports('position-area', 'block-end')) {
@@ -106,7 +140,7 @@
 
 	/** The corner next to the button, so the panel grows out of it wherever it was placed. */
 	function setOrigin(): void {
-		if (!triggerEl || !panelEl) {
+		if (!triggerEl || !panelEl || point) {
 			return;
 		}
 		const anchor = triggerEl.getBoundingClientRect();
@@ -173,9 +207,9 @@
 		} else {
 			clearOpenListeners();
 			open = false;
-			if (panelEl) {
-				panelEl.style.left = '';
-				panelEl.style.top = '';
+			point = null;
+			for (const name of ['left', 'top', 'position-area', 'position-try-fallbacks']) {
+				panelEl?.style.removeProperty(name);
 			}
 		}
 	}

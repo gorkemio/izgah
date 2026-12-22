@@ -11,7 +11,7 @@
 	interface Props {
 		section: { id: string; tone?: number | null; icon?: string | null };
 		/** Side of the chip in CSS pixels. */
-		size?: 16 | 20 | 24 | 32;
+		size?: 16 | 20 | 24 | 32 | 48;
 		class?: string;
 	}
 

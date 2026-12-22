@@ -8,6 +8,8 @@
 	import { applyAction, enhance } from '$app/forms';
 	import type { AdminSectionItem } from '#lib/server/admin/service.ts';
 	import Dialog from '#lib/components/platform/Dialog.svelte';
+	import SectionLook from '#lib/components/sections/SectionLook.svelte';
+	import SectionMark from '#lib/components/sections/SectionMark.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -17,6 +19,8 @@
 	let createName = $state('');
 	let createSlug = $state('');
 	let createSlugManuallyEdited = $state(false);
+	let createTone = $state('');
+	let createIcon = $state('');
 
 	let renderSections = $state<AdminSectionItem[]>(untrack(() => [...data.sections]));
 	let visualOrderIds = $state<string[]>(untrack(() => data.sections.map((item) => item.id)));
@@ -51,12 +55,16 @@
 	let editName = $state('');
 	let editSlug = $state('');
 	let editDescription = $state('');
+	let editTone = $state('');
+	let editIcon = $state('');
 	let editOpener = $state<HTMLElement | null>(null);
 	const editDirty = $derived(
 		editTarget !== null &&
 			(editName !== editTarget.name ||
 				editSlug !== editTarget.slug ||
-				editDescription !== (editTarget.description ?? ''))
+				editDescription !== (editTarget.description ?? '') ||
+				editTone !== String(editTarget.tone ?? '') ||
+				editIcon !== (editTarget.icon ?? ''))
 	);
 
 	let deleteDialogOpen = $state(false);
@@ -194,6 +202,8 @@
 		editName = section.name;
 		editSlug = section.slug;
 		editDescription = section.description ?? '';
+		editTone = String(section.tone ?? '');
+		editIcon = section.icon ?? '';
 		editDialogOpen = true;
 	}
 
@@ -271,6 +281,8 @@
 						createName = '';
 						createSlug = '';
 						createSlugManuallyEdited = false;
+						createTone = '';
+						createIcon = '';
 					}
 					busy = false;
 				};
@@ -318,6 +330,11 @@
 					placeholder={t('sectionsAdmin.descriptionPlaceholder')}
 				/>
 			</div>
+
+			<details class="look-details">
+				<summary>{t('sectionsAdmin.look')}</summary>
+				<SectionLook name={createName} bind:tone={createTone} bind:icon={createIcon} />
+			</details>
 
 			<div class="form-actions">
 				<button type="submit" class="btn btn-primary" disabled={busy}>
@@ -373,11 +390,14 @@
 								style:view-transition-name={`section-row-${section.id}`}
 							>
 								<th scope="row" class="section-name-cell">
-									<div class="section-name-stack">
-										<span class="section-title">{section.name}</span>
-										{#if section.description}
-											<span class="section-desc">{section.description}</span>
-										{/if}
+									<div class="section-name-row">
+										<SectionMark {section} size={24} />
+										<div class="section-name-stack">
+											<span class="section-title">{section.name}</span>
+											{#if section.description}
+												<span class="section-desc">{section.description}</span>
+											{/if}
+										</div>
 									</div>
 								</th>
 								<td>
@@ -590,6 +610,15 @@
 					/>
 				</div>
 
+				{#if editTarget}
+					<SectionLook
+						sectionId={editTarget.id}
+						name={editName}
+						bind:tone={editTone}
+						bind:icon={editIcon}
+					/>
+				{/if}
+
 				<div class="dialog-footer">
 					<button type="button" class="btn btn-outline" onclick={() => requestClose()}>
 						{t('common.cancel')}
@@ -768,6 +797,23 @@
 		border: 1px solid var(--border);
 		border-radius: 12px;
 		box-shadow: var(--elevation-sm);
+	}
+
+	.look-details summary {
+		inline-size: fit-content;
+		font-size: 13px;
+		font-weight: 500;
+		cursor: pointer;
+	}
+
+	.look-details[open] summary {
+		margin-block-end: 12px;
+	}
+
+	.section-name-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
 
 	.section-name-stack {

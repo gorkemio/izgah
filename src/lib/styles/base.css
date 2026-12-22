@@ -261,17 +261,21 @@
 		}
 
 		::view-transition-group(link-cover),
-		::view-transition-group(link-title) {
+		::view-transition-group(link-title),
+		::view-transition-group(section-mark),
+		::view-transition-group(section-name) {
 			animation-duration: 340ms;
 			animation-timing-function: var(--ease-move);
 		}
 
 		/* The two settings of a title barely overlap, so the moving one stays sharp. */
-		::view-transition-old(link-title) {
+		::view-transition-old(link-title),
+		::view-transition-old(section-name) {
 			animation-duration: 90ms;
 		}
 
-		::view-transition-new(link-title) {
+		::view-transition-new(link-title),
+		::view-transition-new(section-name) {
 			animation-duration: 160ms;
 		}
 

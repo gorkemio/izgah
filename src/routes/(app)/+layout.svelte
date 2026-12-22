@@ -17,7 +17,12 @@
 	import { extractShareFromText, firstUriFromUriList } from '#lib/share/paste.ts';
 	import { resolveShortcut } from '#lib/client/keyboard-filter.ts';
 	import { whenIdle } from '#lib/client/idle.ts';
-	import { nameLinkParts, resourceIdOf } from '#lib/client/page-transition.ts';
+	import {
+		isSectionPath,
+		nameLinkParts,
+		nameSectionParts,
+		resourceIdOf
+	} from '#lib/client/page-transition.ts';
 	import { ThemeState, setThemeState } from '#lib/client/theme.svelte.ts';
 	import {
 		ShortcutPreference,
@@ -419,6 +424,14 @@
 				? nameLinkParts(linkId, navigation.type === 'link' ? navigation.event.target : null)
 				: null
 		];
+		// A section's mark and name flow between the section list and its page.
+		const betweenSections =
+			(fromPath === '/sections' && isSectionPath(toPath)) ||
+			(isSectionPath(fromPath) && toPath === '/sections');
+		const section = betweenSections
+			? nameSectionParts(navigation.type === 'link' ? navigation.event.target : null)
+			: null;
+		unname.push(section?.remove ?? null);
 		const isBack = navigation.type === 'popstate' && navigation.delta < 0;
 		document.documentElement.dataset.vt = isBack ? 'back' : 'forward';
 		// Aborted after its render (a newer navigation won): focus belongs to that navigation.
@@ -441,6 +454,9 @@
 				focusAfterNavigation(navigationType, targetHash, focusedBefore);
 				if (linkId) {
 					unname.push(nameLinkParts(linkId));
+				}
+				if (section) {
+					unname.push(nameSectionParts(null, section.id).remove);
 				}
 			});
 

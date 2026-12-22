@@ -73,6 +73,11 @@
 		object-fit: contain;
 	}
 
+	/* Many icons are dark marks on nothing: in the dark theme they stand on a light plate. */
+	img.site-icon {
+		background: light-dark(var(--muted), var(--foreground));
+	}
+
 	.site-icon-tile {
 		display: grid;
 		place-items: center;
