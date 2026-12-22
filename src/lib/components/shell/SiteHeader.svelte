@@ -11,7 +11,6 @@
 	import { page } from '$app/state';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Award from '@lucide/svelte/icons/award';
-	import Hash from '@lucide/svelte/icons/hash';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Layers from '@lucide/svelte/icons/layers';
@@ -25,11 +24,14 @@
 	import ThemeForm from '#lib/components/shell/ThemeForm.svelte';
 	import * as Popover from '#lib/components/ui/popover/index.ts';
 	import MemberAvatar from '#lib/components/member/MemberAvatar.svelte';
+	import SectionMark from '#lib/components/sections/SectionMark.svelte';
 
 	interface SectionLink {
 		id: string;
 		slug: string;
 		name: string;
+		tone: number | null;
+		icon: string | null;
 	}
 
 	interface Props {
@@ -199,7 +201,7 @@
 							class={navItem}
 							aria-current={pathname === sectionPath ? 'page' : undefined}
 						>
-							<Hash class="size-3.5 shrink-0" aria-hidden="true" />
+							<SectionMark {section} size={20} class="-mx-[3px]" />
 							<span class="truncate">{section.name}</span>
 						</a>
 					</li>

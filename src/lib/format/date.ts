@@ -97,6 +97,10 @@ const WEEKDAYS: Record<Locale, readonly string[]> = {
 	en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
 	tr: ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi']
 };
+const SHORT_WEEKDAYS: Record<Locale, readonly string[]> = {
+	en: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+	tr: ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct']
+};
 
 /** Calendar day in the instance time zone as `YYYY-MM-DD`. */
 export function dayKey(value: DateInput): string {
@@ -120,6 +124,11 @@ export function todayKey(now: DateInput = new Date()): string {
 function dayKeyToUtcNoon(key: string): number {
 	const [year, month, day] = key.split('-').map(Number);
 	return Date.UTC(year, month - 1, day, 12);
+}
+
+/** Two-letter weekday of a `YYYY-MM-DD` key, for the columns of a week: "Mo" / "Pt". */
+export function weekdayShort(key: string): string {
+	return SHORT_WEEKDAYS[getLocale()][new Date(dayKeyToUtcNoon(key)).getUTCDay()] ?? '';
 }
 
 function dayMonth(locale: Locale, day: number, month: string): string {

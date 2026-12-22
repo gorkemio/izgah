@@ -6,6 +6,7 @@
 	import { goto } from '$app/navigation';
 	import { toasts } from '#lib/client/toast.svelte.ts';
 	import { kunyeCase, resourceFacts } from '#lib/format/kunye.ts';
+	import { linkTitle } from '#lib/format/title.ts';
 	import { buttonVariants } from '#lib/components/ui/button/index.ts';
 	import AnimatedNumber from '#lib/motion/AnimatedNumber.svelte';
 	import { SPRING, effectsReduced } from '#lib/motion/index.ts';
@@ -65,7 +66,7 @@
 
 	const showThumbnail = $derived(Boolean(resource.thumbnailAssetKey && !imgFailed));
 	const facts = $derived(resourceFacts(resource));
-	const title = $derived(resource.title || resource.canonicalUrl);
+	const title = $derived(linkTitle(resource));
 
 	// Optimistic, idempotent like (izgah-ui-v2 §8.6): send the desired state, apply the result.
 	let likeSubmitting = $state(false);
@@ -145,7 +146,11 @@
 <!-- Resource hero (docs/designs/izgah-ui-v5.md §5.3): the facts line with the site icon, the title,
      a wide cover, the abstract, the labelled machine summary and one row of actions. The reading
      pane renders the same component with an h2. -->
-<article class="resource-hero grid gap-4" class:has-thumbnail={showThumbnail}>
+<article
+	class="resource-hero grid gap-4"
+	class:has-thumbnail={showThumbnail}
+	data-resource-id={resource.id}
+>
 	<div class="grid min-w-0 gap-2.5">
 		<p class="hero-kunye flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
 			<SiteIcon domain={resource.domain} assetKey={resource.siteIconAssetKey ?? null} />
@@ -159,6 +164,7 @@
 		<svelte:element
 			this={headingLevel === 1 ? 'h1' : 'h2'}
 			tabindex="-1"
+			data-link-title
 			class="resource-title text-[1.625rem] leading-tight font-semibold tracking-[-0.02em] text-balance [overflow-wrap:anywhere] outline-none max-sm:text-[1.375rem]"
 		>
 			{title}
@@ -166,21 +172,22 @@
 	</div>
 
 	{#if showThumbnail && resource.thumbnailAssetKey}
-		<MediaFrame
-			class="hero-media rounded-xl"
-			imgClass="hero-thumbnail"
-			ratio="1200 / 630"
-			style="view-transition-name: resource-cover-{resource.id}"
-			src={`/media/thumbnails/${encodeURIComponent(resource.thumbnailAssetKey)}`}
-			alt={t('resource.imageAlt', { title: resource.title || resource.domain })}
-			width={resource.thumbnailWidth ?? 1200}
-			height={resource.thumbnailHeight ?? 630}
-			loading="eager"
-			fetchpriority="high"
-			onfail={() => {
-				imgFailed = true;
-			}}
-		/>
+		<div data-link-cover>
+			<MediaFrame
+				class="hero-media rounded-xl"
+				imgClass="hero-thumbnail"
+				ratio="1200 / 630"
+				src={`/media/thumbnails/${encodeURIComponent(resource.thumbnailAssetKey)}`}
+				alt={t('resource.imageAlt', { title: resource.title || resource.domain })}
+				width={resource.thumbnailWidth ?? 1200}
+				height={resource.thumbnailHeight ?? 630}
+				loading="eager"
+				fetchpriority="high"
+				onfail={() => {
+					imgFailed = true;
+				}}
+			/>
+		</div>
 	{/if}
 
 	{#if resource.description}

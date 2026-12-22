@@ -272,9 +272,11 @@ test.describe('UI v2 visual and accessibility tour', () => {
 		await page.keyboard.press(tab);
 		const ring = await page.evaluate(() => {
 			const active = document.activeElement as HTMLElement | null;
+			// The feed's URL field shows its ring on the composer card around it (izgah-ui-v5.md §5.3).
+			const ringed = active?.closest('.inline-composer-card') ?? active;
 			return {
 				inMain: Boolean(active?.closest('#main-content')),
-				boxShadow: active ? getComputedStyle(active).boxShadow : 'none'
+				boxShadow: ringed ? getComputedStyle(ringed).boxShadow : 'none'
 			};
 		});
 		expect(ring.inMain).toBe(true);
@@ -401,6 +403,8 @@ test.describe('UI v2 visual and accessibility tour', () => {
 				const response = await page.goto(route);
 				expect(response?.status(), `${palette.label} ${route}`).toBe(200);
 				await expect(page.locator('html[data-hydrated]')).toHaveCount(1);
+				// Colours count once the first load's entrance is over (izgah-ui-v6.md §18.4).
+				await expect(page.locator('html[data-entered]')).toHaveCount(1);
 				const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
 				const summary = results.violations.map((v) => ({
 					id: v.id,

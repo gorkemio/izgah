@@ -17,9 +17,12 @@
 	import ShareComposerDialog, {
 		type ShareComposerInitialState
 	} from '#lib/components/feed/ShareComposerDialog.svelte';
+	import { freshShare } from '#lib/client/fresh-share.svelte.ts';
 	import { whenIdle } from '#lib/client/idle.ts';
+	import { flyFromComposer } from '#lib/motion/flight.ts';
 	import { FeedState } from '#lib/feed/feed-state.svelte.ts';
 	import { groupByDay } from '#lib/feed/group-by-day.ts';
+	import { packRows } from '#lib/feed/pack-rows.ts';
 	import { dayDetail, dayKey, dayLabel, formatTime } from '#lib/format/date.ts';
 	import type { SectionListItem } from '#lib/server/sections/service.ts';
 	import type { ContentType } from '#lib/types/domain.ts';
@@ -50,8 +53,15 @@
 		presetSectionIds?: string[];
 		/** Section scope for the last-visit marker and the new-posts pill; null on the main feed. */
 		sectionId?: string | null;
-		/** Shown above the entries on the first, unfiltered page (the curator picks strip). */
-		lead?: Snippet;
+		/**
+		 * The home page's board above the filter (izgah-ui-v6.md §18.2). It gets a day's heading id, or
+		 * null when none of the listed entries is from that day.
+		 */
+		board?: Snippet<[dayTarget: (key: string) => string | null]>;
+		/** Resources whose picture is already large on the board. */
+		shownLarge?: ReadonlySet<string>;
+		/** Modules beside the feed; on a narrow page, one row between the board and the feed. */
+		side?: Snippet;
 	}
 
 	let {
@@ -66,7 +76,9 @@
 		paginationLabel,
 		presetSectionIds = [],
 		sectionId = null,
-		lead
+		board,
+		shownLarge,
+		side
 	}: Props = $props();
 
 	const PAGE_SIZE = 25;
@@ -88,20 +100,22 @@
 	let loadMoreFailed = $state(false);
 	let liveAnnouncement = $state('');
 	let peekItem = $state<FeedShareItem | null>(null);
+	let sideHeight = $state(0);
+	let composerEl = $state<HTMLElement | null>(null);
 
 	// The reading pane loads on the first preview or when the browser is idle, so it stays out of
 	// the first page load (izgah-ui-v6.md §11).
 	type PeekModule = typeof import('#lib/components/feed/SidePeekDialog.svelte');
 	let peekModule = $state<Promise<PeekModule> | null>(null);
-	function loadPeek(): void {
-		peekModule ??= import('#lib/components/feed/SidePeekDialog.svelte');
+	function loadPeek(): Promise<PeekModule> {
+		return (peekModule ??= import('#lib/components/feed/SidePeekDialog.svelte'));
 	}
 	$effect(() => {
 		if (peekItem) {
-			loadPeek();
+			void loadPeek();
 		}
 	});
-	$effect(() => whenIdle(loadPeek));
+	$effect(() => whenIdle(() => void loadPeek()));
 
 	const effectiveHasMore = $derived(feed.hasMoreOverride ?? data.hasMore);
 	const effectiveNextCursor = $derived(
@@ -115,6 +129,11 @@
 	// (§8.3). Global indices drive content-visibility and the priority image, because
 	// :nth-child restarts in every group.
 	const dayGroups = $derived(groupByDay(feed.items, data.todayKey));
+	const dayHeadingId = (key: string) => `${headingId}-day-${key}`;
+	const dayTarget = $derived.by(() => {
+		const listed = new Set(dayGroups.map((group) => group.key));
+		return (key: string) => (listed.has(key) ? dayHeadingId(key) : null);
+	});
 	const indexById = $derived(new Map(feed.items.map((item, index) => [item.id, index])));
 
 	// Last-visit marker (§8.4): read only in the browser, cursor-less first page only.
@@ -343,6 +362,19 @@
 		};
 	});
 
+	// The viewer's own new share flies from the composer to its place, once (izgah-ui-v6.md §18.4).
+	let flownId: string | null = null;
+	$effect(() => {
+		const id = freshShare.id;
+		const composer = composerEl?.firstElementChild;
+		if (!id || id === flownId || !indexById.has(id) || !(composer instanceof HTMLElement)) return;
+		flownId = id;
+		const entry = document.getElementById(`share-${id}`)?.closest('li');
+		if (entry) {
+			flyFromComposer(entry, composer);
+		}
+	});
+
 	function focusPost(id: string | undefined): void {
 		if (!id) {
 			document.getElementById(headingId)?.focus({ preventScroll: true });
@@ -362,8 +394,19 @@
 		queueMicrotask(() => focusPost(next?.id));
 	}
 
+	/** Docking the pane narrows the page and changes heights above the entry; it stays where it was. */
 	function handlePreview(item: FeedShareItem): void {
+		const card = document.getElementById(`share-${item.id}`);
+		const top = card?.getBoundingClientRect().top;
+		const opening = !peekItem;
 		peekItem = item;
+		if (!opening || !card || top === undefined) return;
+		void loadPeek().then(async () => {
+			await tick();
+			requestAnimationFrame(() => {
+				window.scrollBy({ top: card.getBoundingClientRect().top - top, behavior: 'instant' });
+			});
+		});
 	}
 
 	// While the docked reading pane is open, moving focus to another post (j/k, Tab, click) shows
@@ -438,27 +481,8 @@
 	}
 </script>
 
-<section class="feed-view" aria-labelledby={headingId} onfocusin={handleFeedFocusIn}>
-	<header class="feed-head">
-		<div class="feed-head-copy">
-			<h1 id={headingId} tabindex="-1">{heading}</h1>
-			{#if description}
-				<p class="feed-desc">{description}</p>
-			{/if}
-		</div>
-	</header>
-
+{#snippet stream()}
 	<FeedFilterBar {basePath} activeType={data.activeType} />
-
-	<ShareComposerDialog
-		variant="feed"
-		sections={data.sections}
-		isAdmin={data.user.role === 'admin'}
-		actionUrl={basePath}
-		returnTo={cleanReturnTo}
-		{presetSectionIds}
-		initialValues={composerInitialValues}
-	/>
 
 	<p class="visually-hidden" aria-live="polite">{liveAnnouncement}</p>
 
@@ -469,10 +493,6 @@
 		newestId={feed.items[0]?.id ?? null}
 		onLoad={loadNewPosts}
 	/>
-
-	{#if lead && firstPageView && !data.activeType}
-		{@render lead()}
-	{/if}
 
 	{#if feed.items.length === 0}
 		{#if data.activeType}
@@ -496,9 +516,10 @@
 		{/if}
 	{:else}
 		{#each dayGroups as group (group.key)}
-			<section class="day-group" aria-labelledby="{headingId}-day-{group.key}">
+			{@const forms = packRows(group.items, lastSeenMarker?.firstSeenId, shownLarge)}
+			<section class="day-group" aria-labelledby={dayHeadingId(group.key)}>
 				<div class="day-row">
-					<h2 id="{headingId}-day-{group.key}" class="day-heading">
+					<h2 id={dayHeadingId(group.key)} class="day-heading" tabindex="-1">
 						{group.label}
 						{#if dayDetail(group.key, data.todayKey)}
 							<span class="day-date">{dayDetail(group.key, data.todayKey)}</span>
@@ -511,6 +532,7 @@
 						{@const index = indexById.get(item.id) ?? 0}
 						{@const firstSeen = lastSeenMarker?.firstSeenId === item.id}
 						<li
+							data-form={forms.get(item.id)}
 							class:is-deferred={index >= DEFERRED_FROM_INDEX}
 							class:is-first-seen={firstSeen}
 							in:motionFly={{ y: -8 }}
@@ -526,12 +548,13 @@
 							{/if}
 							<PostCard
 								{item}
+								form={forms.get(item.id)}
 								sections={data.sections}
 								currentUserId={data.user.id}
 								isAdmin={data.user.role === 'admin'}
 								actionBase={basePath}
 								returnTo={cleanReturnTo}
-								priorityImage={index === firstImageIndex}
+								priorityImage={!board && index === firstImageIndex}
 								unseen={lastSeenMarker?.unseen.has(item.id) ?? false}
 								selected={peekItem?.id === item.id}
 								onDeleted={handleShareDeleted}
@@ -572,6 +595,46 @@
 			</p>
 		{/if}
 	{/if}
+{/snippet}
+
+<section class="feed-view" aria-labelledby={headingId} onfocusin={handleFeedFocusIn}>
+	<div class="feed-grid" class:has-side={side}>
+		<header class="feed-head">
+			<h1 id={headingId} tabindex="-1">{heading}</h1>
+			{#if description}
+				<p class="feed-desc">{description}</p>
+			{/if}
+		</header>
+
+		<div class="feed-composer" bind:this={composerEl}>
+			<ShareComposerDialog
+				variant="feed"
+				sections={data.sections}
+				isAdmin={data.user.role === 'admin'}
+				actionUrl={basePath}
+				returnTo={cleanReturnTo}
+				{presetSectionIds}
+				initialValues={composerInitialValues}
+			/>
+		</div>
+
+		{#if board}
+			<div class="feed-board">{@render board(dayTarget)}</div>
+		{/if}
+
+		{#if side}
+			<aside
+				class="feed-side"
+				aria-label={t('home.side')}
+				bind:clientHeight={sideHeight}
+				style:--side-h="{sideHeight}px"
+			>
+				{@render side()}
+			</aside>
+		{/if}
+
+		<div class="feed-stream">{@render stream()}</div>
+	</div>
 </section>
 
 {#if peekModule}
@@ -586,32 +649,115 @@
 {/if}
 
 <style>
-	/* Feed (izgah-ui-v5.md §5.1, §5.2): cards on a calm column, sticky day rows, an accent
-	   last-visit marker. */
+	/* The feed and, on the home page, its board and side modules (izgah-ui-v6.md §18.2). Sizes follow
+	   the space the page has, not the viewport: the docked reading pane narrows it. */
 	.feed-view {
+		container: feed / inline-size;
 		inline-size: 100%;
-		max-inline-size: var(--read-w);
-		margin-inline: auto;
+	}
+
+	.feed-grid {
+		display: grid;
+		grid-template-columns: minmax(0, var(--feed-w));
+		justify-content: center;
+		gap: 16px 40px;
 	}
 
 	.feed-head {
-		padding-block-end: var(--space-4);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 12px;
 	}
 
 	.feed-head h1 {
-		font-size: 1.625rem;
+		font-size: 24px;
 		font-weight: 600;
-		line-height: 1.1;
+		line-height: 1.15;
 		letter-spacing: -0.03em;
 	}
 
 	.feed-desc {
-		margin-block-start: 6px;
 		font-size: 13px;
 		color: var(--muted-foreground);
 	}
 
-	.day-group {
+	.feed-board,
+	.feed-stream {
+		min-inline-size: 0;
+	}
+
+	.feed-composer {
+		position: relative;
+	}
+
+	/* Left behind by a new share on its way down (motion/flight.ts). */
+	.feed-composer :global(.share-trail) {
+		position: absolute;
+		inset-block-start: 100%;
+		inset-inline-start: 28px;
+		z-index: 5;
+		inline-size: 2px;
+		background: var(--primary);
+		border-radius: 1px;
+		pointer-events: none;
+	}
+
+	.feed-stream {
+		padding-block-start: 8px;
+	}
+
+	/* Beside the feed: the column scrolls with the page until its end is in view, then stays. */
+	@container feed (width >= 940px) {
+		.feed-grid.has-side {
+			grid-template-rows: auto auto auto 1fr;
+			grid-template-columns: minmax(0, var(--feed-w)) clamp(272px, 27cqi, 320px);
+		}
+
+		.has-side > :not(.feed-side) {
+			grid-column: 1;
+		}
+
+		.feed-side {
+			position: sticky;
+			inset-block-start: min(
+				calc(var(--header-h) + var(--space-5)),
+				calc(100dvh - var(--side-h) - var(--space-5))
+			);
+			display: grid;
+			grid-row: 1 / -1;
+			grid-column: 2;
+			gap: 16px;
+			align-self: start;
+		}
+	}
+
+	/* Narrow: one row that scrolls sideways, edge to edge. */
+	@container feed (width < 940px) {
+		.feed-side {
+			display: flex;
+			gap: 12px;
+			margin-inline: calc(-1 * var(--gutter));
+			padding: 2px var(--gutter) 6px;
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			scroll-padding-inline: var(--gutter);
+			scroll-snap-type: x proximity;
+			scrollbar-width: none;
+		}
+
+		.feed-side :global(.side-card) {
+			flex: 0 0 min(300px, 84cqi);
+			scroll-snap-align: start;
+		}
+
+		/* Hidden, not moved, while the pane is docked: the entry being read keeps its place. */
+		:global(html:has(dialog.side-peek-dialog.is-docked[open])) .feed-side {
+			display: none;
+		}
+	}
+
+	.day-group + .day-group {
 		margin-block-start: var(--space-5);
 	}
 
@@ -622,7 +768,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding-block: var(--space-3) var(--space-2);
+		/* Wide enough to cover the edges of the cards that pass below it. */
+		margin-inline: -6px;
+		padding: var(--space-3) 6px var(--space-2);
 		background: var(--background);
 	}
 
@@ -658,8 +806,74 @@
 		color: var(--muted-foreground);
 	}
 
+	/* Pairs share a row where two cards fit; the list's order is the reading order either way. */
 	.feed-view .feed-list {
-		gap: var(--space-3);
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+
+	.feed-list > li {
+		min-inline-size: 0;
+	}
+
+	/* Deferred cards: close estimates per form keep the scrollbar steady. */
+	.feed-list > li.is-deferred {
+		contain-intrinsic-block-size: auto 450px;
+	}
+
+	/* An entry settles as it scrolls in (§18.4). The text is readable from the first pixel on. */
+	@media (prefers-reduced-motion: no-preference) {
+		@supports ((animation-timeline: view()) and (animation-range: entry)) {
+			:global(:root:not([data-effects='reduced'])) .feed-list > li {
+				animation: feed-settle linear both;
+				animation-timeline: view();
+				animation-range: entry 0% entry 260px;
+			}
+		}
+	}
+
+	@keyframes feed-settle {
+		from {
+			/* No fade: an entry can rest at the bottom edge, and its text must stay readable there. */
+			transform: translateY(36px) scale(0.97);
+		}
+	}
+
+	/* First load only: the side modules rise after the board. */
+	@media (prefers-reduced-motion: no-preference) {
+		:global(:root:not([data-entered], [data-effects='reduced'])) .feed-side > :global(*) {
+			animation: izgah-rise 420ms var(--ease-out) 90ms backwards;
+		}
+
+		:global(:root:not([data-entered], [data-effects='reduced']))
+			.feed-side
+			> :global(:nth-child(2)) {
+			animation-delay: 150ms;
+		}
+
+		:global(:root:not([data-entered], [data-effects='reduced']))
+			.feed-side
+			> :global(:nth-child(n + 3)) {
+			animation-delay: 210ms;
+		}
+	}
+
+	@container feed (width >= 600px) {
+		.feed-view .feed-list {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.feed-list > li:not([data-form='pair']) {
+			grid-column: 1 / -1;
+		}
+
+		.feed-list > li.is-deferred[data-form='split'] {
+			contain-intrinsic-block-size: auto 330px;
+		}
+
+		.feed-list > li.is-deferred[data-form='lead'] {
+			contain-intrinsic-block-size: auto 640px;
+		}
 	}
 
 	.pagination-bar {

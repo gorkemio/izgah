@@ -18,6 +18,7 @@
 	import { formatWhen } from '#lib/format/date.ts';
 	import type { ContentType, ProviderMeta, UnfurlStatus } from '#lib/types/domain.ts';
 	import { resourceFacts } from '#lib/format/kunye.ts';
+	import { linkTitle } from '#lib/format/title.ts';
 	import type { FeedShareItem } from '#lib/types/feed.ts';
 	import type { CuratorPickSummary } from '#lib/types/picks.ts';
 
@@ -99,9 +100,7 @@
 
 	const titleId = 'side-peek-dialog-title';
 	const resource = $derived(detail?.resource ?? item?.resource ?? null);
-	const displayTitle = $derived(
-		resource ? resource.title || resource.siteName || resource.domain : t('peek.fallbackTitle')
-	);
+	const displayTitle = $derived(resource ? linkTitle(resource) : t('peek.fallbackTitle'));
 	const showThumbnail = $derived(Boolean(resource?.thumbnailAssetKey && !imgFailed));
 	const recentComments = $derived(detail ? detail.comments.slice(-5) : []);
 	const hasHiddenComments = $derived(detail ? detail.comments.length > 5 : false);

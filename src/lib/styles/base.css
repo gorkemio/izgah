@@ -194,35 +194,93 @@
 		transform: translateY(0);
 	}
 
-	@keyframes izgah-vt-out {
+	/* The entrance of the home page's panels (izgah-ui-v6.md §18.4); used on the first load only. */
+	@keyframes izgah-rise {
 		from {
-			opacity: 1;
-			translate: 0 0;
+			opacity: 0;
+			transform: translateY(12px);
 		}
+	}
+
+	/* Page changes (izgah-ui-v6.md §18.4): the page changes with a short step in the direction of
+	   travel while the rail and the bars stand still; a link's cover and title flow between its entry
+	   and its page (client/page-transition.ts). */
+	:root {
+		--vt-step: 12px;
+	}
+
+	:root[data-vt='back'] {
+		--vt-step: -12px;
+	}
+
+	:root[data-vt] .site-header {
+		view-transition-name: rail;
+	}
+
+	:root[data-vt] .tab-bar {
+		view-transition-name: tab-bar;
+	}
+
+	@keyframes izgah-vt-out {
 		to {
 			opacity: 0;
-			translate: 0 -4px;
+			translate: calc(-1 * var(--vt-step)) 0;
 		}
 	}
 
 	@keyframes izgah-vt-in {
 		from {
 			opacity: 0;
-			translate: 0 4px;
-		}
-		to {
-			opacity: 1;
-			translate: 0 0;
+			translate: var(--vt-step) 0;
 		}
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
+		::view-transition {
+			background: var(--background);
+		}
+
 		::view-transition-old(root) {
-			animation: izgah-vt-out var(--dur-base) var(--ease) both;
+			animation: izgah-vt-out 110ms ease-in both;
 		}
 
 		::view-transition-new(root) {
-			animation: izgah-vt-in var(--dur-base) var(--ease) both;
+			animation: izgah-vt-in var(--dur-pane) var(--ease) 30ms both;
+		}
+
+		::view-transition-group(rail),
+		::view-transition-group(tab-bar),
+		::view-transition-new(rail),
+		::view-transition-new(tab-bar) {
+			animation: none;
+		}
+
+		::view-transition-old(rail),
+		::view-transition-old(tab-bar) {
+			display: none;
+		}
+
+		::view-transition-group(link-cover),
+		::view-transition-group(link-title) {
+			animation-duration: 340ms;
+			animation-timing-function: var(--ease-move);
+		}
+
+		/* The two settings of a title barely overlap, so the moving one stays sharp. */
+		::view-transition-old(link-title) {
+			animation-duration: 90ms;
+		}
+
+		::view-transition-new(link-title) {
+			animation-duration: 160ms;
+		}
+
+		/* Another crop of the same picture fills the moving frame instead of stretching. */
+		::view-transition-old(link-cover),
+		::view-transition-new(link-cover) {
+			inline-size: 100%;
+			block-size: 100%;
+			object-fit: cover;
 		}
 	}
 

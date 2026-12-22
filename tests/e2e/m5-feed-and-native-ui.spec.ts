@@ -335,12 +335,8 @@ test.describe('Milestone M5 — Web Feed, Sections & Native Platform UI', () => 
 		await expect(card.getByText('Önizleme hazırlanıyor')).toBeVisible();
 		await expect(card.locator('.link-attachment img.card-thumbnail')).toHaveCount(0);
 
-		// The thumbnail column now lives in the link attachment (izgah-ui-v2 §7).
-		const attachment = card.locator('.link-attachment');
-		const fallbackCols = await attachment.evaluate(
-			(el) => getComputedStyle(el).gridTemplateColumns.split(/\s+/).length
-		);
-		expect(fallbackCols).toBe(1);
+		// Until a picture arrives the cover shows the link's own tiles (izgah-ui-v6.md §18.3).
+		await expect(card.locator('.link-attachment .cini').first()).toBeVisible();
 
 		// Simulate background unfurl worker completing and wait for 3s visibility-aware invalidate('app:feed') poll
 		await simulateUnfurlReadyForUrl('https://ornek.dev/makale', 'Modern Web Tasarım İlkeleri');
@@ -356,12 +352,12 @@ test.describe('Milestone M5 — Web Feed, Sections & Native Platform UI', () => 
 			)
 			.toBeGreaterThan(0);
 
-		// Text and thumbnail sit side by side in the link card (izgah-ui-v5 §5.1).
+		// The day's first link leads with its cover, the title beside it (izgah-ui-v6.md §18.3).
 		const thumbBox = await cardThumb.boundingBox();
 		const titleBox = await card
 			.getByRole('heading', { name: 'Modern Web Tasarım İlkeleri' })
 			.boundingBox();
-		expect(thumbBox && titleBox && thumbBox.x > titleBox.x).toBe(true);
+		expect(thumbBox && titleBox && thumbBox.x < titleBox.x).toBe(true);
 
 		// The share trigger focuses the inline form again; typing runs the debounced duplicate check.
 		await page.getByRole('button', { name: 'Link Paylaş' }).click();
@@ -376,9 +372,14 @@ test.describe('Milestone M5 — Web Feed, Sections & Native Platform UI', () => 
 		// The mobile tab bar hides while a text field has focus; leave the composer first.
 		await urlField.blur();
 
-		// 360px mobile layout: the thumbnail stays small on the right (izgah-ui-v5 §3.6), no overflow
+		// 360px mobile layout: the cover spans the card above the title (izgah-ui-v6.md §18.3), no overflow
 		await page.setViewportSize({ width: 360, height: 740 });
-		await expect.poll(async () => Math.round((await cardThumb.boundingBox())?.width ?? 0)).toBe(96);
+		await expect
+			.poll(async () => {
+				const [cover, whole] = await Promise.all([cardThumb.boundingBox(), card.boundingBox()]);
+				return cover && whole ? cover.width / whole.width : 0;
+			})
+			.toBeGreaterThan(0.85);
 
 		const overflow = await page.evaluate(() => ({
 			scrollWidth: document.documentElement.scrollWidth,
@@ -391,7 +392,9 @@ test.describe('Milestone M5 — Web Feed, Sections & Native Platform UI', () => 
 		await expect(mobileNav).toHaveCount(1);
 		await mobileNav.getByRole('link', { name: 'Bölümler' }).click();
 		await page.waitForURL('**/sections');
-		await page.getByRole('link', { name: 'Tasarım' }).click();
+		// The address changes before the page transition swaps the content.
+		await expect(page.getByRole('heading', { level: 1, name: 'Bölümler' })).toBeVisible();
+		await page.locator('#main-content').getByRole('link', { name: 'Tasarım' }).click();
 		await page.waitForURL('**/sections/tasarim');
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Tasarım', exact: true })
