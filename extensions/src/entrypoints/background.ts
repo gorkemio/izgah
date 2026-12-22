@@ -2,7 +2,6 @@ import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { consumePendingShareContext, writePendingShareContext } from '../lib/storage';
 import { PENDING_SHARE_TTL_MS, type PendingShareContext } from '../lib/types';
-import { msg } from '../lib/i18n';
 
 export const CONTEXT_MENU_SHARE_ID = 'share-to-izgah';
 
@@ -26,7 +25,9 @@ export function setupBackground(): void {
 		await browser.contextMenus.removeAll();
 		browser.contextMenus.create({
 			id: CONTEXT_MENU_SHARE_ID,
-			title: msg('contextMenuShare'),
+			// Straight from the browser: the bundled catalogs of lib/i18n.ts would weigh as much as the
+			// rest of this script (the store budget counts both).
+			title: browser.i18n.getMessage('contextMenuShare') || browser.runtime.getManifest().name,
 			contexts: ['page', 'link']
 		});
 	});
@@ -70,6 +71,7 @@ export function setupBackground(): void {
 					url: tab?.url ?? info.pageUrl ?? '',
 					title: tab?.title ?? null,
 					source: 'page',
+					...(tab?.favIconUrl?.startsWith('data:image/') ? { iconUrl: tab.favIconUrl } : {}),
 					createdAt: Date.now()
 				};
 

@@ -21,7 +21,7 @@
 		"message": "Detect automatically"
 	},
 	"autoDetectSuggested": {
-		"message": "Detect automatically (suggested: $1)"
+		"message": "Detect automatically ($1)"
 	},
 	"checkingLink": {
 		"message": "Checking the link…"
@@ -229,9 +229,6 @@
 	},
 	"roleMember": {
 		"message": "Member"
-	},
-	"roleSummary": {
-		"message": "$1 ($2) · Role: $3"
 	},
 	"save": {
 		"message": "Save"

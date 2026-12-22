@@ -1,6 +1,7 @@
 /*
- * Share popup in the UI v5 style (docs/designs/izgah-ui-v5.md §11): a header bar with the mark, the
- * form on the page background, section chips, and a footer that keeps the share button in view.
+ * Share popup in the UI v6 style (docs/designs/izgah-ui-v6.md §8): a header bar with the mark, the
+ * captured page as a link card in its own colour, section chips with their marks, and a footer that
+ * keeps the share button in view. The order is the feed's: the link, the note, the sections.
  */
 
 body {
@@ -24,19 +25,29 @@ html[data-standalone='true'] body {
 	display: grid;
 	justify-items: center;
 	gap: var(--space-3);
-	padding: 28px 24px;
+	padding: 20px 20px 24px;
 	text-align: center;
 }
 
-.setup-mark {
-	inline-size: 36px;
-	block-size: 36px;
-	border-radius: 11px;
+.setup-wall {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 6px;
+	inline-size: 100%;
+	margin-block-end: var(--space-2);
 }
 
-.setup-mark::after {
-	inline-size: 9px;
-	block-size: 9px;
+.setup-wall .cini {
+	--cini-size: 100% 100%;
+
+	aspect-ratio: 1;
+	border-radius: 14px;
+}
+
+.setup-wall .brand-mark {
+	inline-size: 26px;
+	block-size: 26px;
+	border-radius: 8px;
 }
 
 .setup-panel h1 {
@@ -95,7 +106,7 @@ html[data-standalone='true'] body {
 
 #popup-share-form {
 	display: grid;
-	gap: 14px;
+	gap: 12px;
 	padding: 14px 14px 0;
 }
 
@@ -133,50 +144,69 @@ html[data-standalone='true'] body {
 	font-size: 0.8125rem;
 }
 
-/* The captured page as a link card, like the feed's: a tile, the title, then the site. */
-.title-preview {
+/* The captured page: a mat in its colour, the tile wall with the concentric inner radius, the text. */
+.page-card {
+	--plate: 48px;
+
 	display: grid;
-	grid-template-columns: 32px minmax(0, 1fr);
-	column-gap: 10px;
-	align-items: center;
-	margin: 2px 0 0;
-	padding: 10px 12px;
-	border: 1px solid var(--hairline);
-	border-radius: var(--radius-md);
-	background: var(--card);
-	box-shadow: var(--elevation-sm);
+	grid-template-columns: 112px minmax(0, 1fr);
+	gap: 12px;
+	padding: 6px;
+	border-radius: var(--radius-lg);
+	transition:
+		background-color var(--dur-pane) var(--ease),
+		border-color var(--dur-pane) var(--ease);
 }
 
-.title-preview-tile {
+.page-cover {
+	min-block-size: 88px;
+	border-radius: 10px;
+}
+
+.page-text {
 	display: grid;
-	place-items: center;
-	grid-row: span 2;
-	inline-size: 32px;
-	block-size: 32px;
-	border: 1px solid var(--hairline);
-	border-radius: var(--radius-sm);
-	background: var(--muted);
+	align-content: center;
+	gap: 4px;
+	min-inline-size: 0;
+	padding: 4px 8px 4px 0;
+}
+
+.page-facts,
+.page-title {
+	margin: 0;
+}
+
+.page-facts {
+	display: flex;
+	font-size: 0.75rem;
+	line-height: 1.3;
 	color: var(--muted-foreground);
+	white-space: nowrap;
 }
 
-.title-preview-text {
+.page-domain {
 	overflow: hidden;
-	font-weight: 500;
-	line-height: 1.35;
+	text-overflow: ellipsis;
+}
+
+.page-facts span + span:not(:empty)::before {
+	content: '·';
+	margin-inline: 5px;
+}
+
+.page-title {
+	overflow: hidden;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
 	color: var(--foreground);
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
 	overflow-wrap: anywhere;
-}
-
-.title-preview-domain {
-	overflow: hidden;
-	font-size: 0.75rem;
-	color: var(--muted-foreground);
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	text-wrap: balance;
 }
 
 #link-check-loading {
@@ -195,11 +225,12 @@ html[data-standalone='true'] body {
 }
 
 #share-note {
-	min-block-size: 4.5rem;
+	min-block-size: 3.75rem;
 	resize: vertical;
 }
 
-/* Sections as chips that toggle; the checkbox stays for keyboards and screen readers. */
+/* Sections as chips with their marks. The checkbox covers its chip, invisible but native: it takes
+   the click, the keyboard and the screen reader; the mark turns into a check when it is on. */
 
 .sections-fieldset {
 	margin: 0;
@@ -225,28 +256,31 @@ html[data-standalone='true'] body {
 	gap: 6px;
 	max-block-size: 132px;
 	overflow-y: auto;
-	padding: 2px;
+	/* Room for the focus ring, taken back so that the chips stay in line with the fields. */
+	margin: -4px;
+	padding: 4px;
 }
 
 .sections-scroll .checkbox-row {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: 7px;
 	min-block-size: 30px;
-	padding: 0 12px 0 9px;
+	padding: 0 12px 0 6px;
 	border: 1px solid var(--hairline);
-	border-radius: 999px;
+	border-radius: 10px;
 	background: var(--card);
 	color: var(--muted-foreground);
 	transition:
 		background-color var(--dur-fast) var(--ease),
 		border-color var(--dur-fast) var(--ease),
-		color var(--dur-fast) var(--ease);
+		color var(--dur-fast) var(--ease),
+		scale var(--dur-fast) var(--ease);
 }
 
 .sections-scroll .checkbox-row:hover {
-	background: var(--muted);
+	border-color: var(--input);
 	color: var(--foreground);
 }
 
@@ -257,35 +291,48 @@ html[data-standalone='true'] body {
 }
 
 .sections-scroll .checkbox-row:has(input:focus-visible) {
-	box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 28%, transparent);
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
 }
 
 .sections-scroll .checkbox-row input[type='checkbox'] {
-	position: relative;
+	position: absolute;
+	inset: 0;
 	z-index: 1;
-	inline-size: 14px;
-	block-size: 14px;
+	inline-size: 100%;
+	block-size: 100%;
 	margin: 0;
+	opacity: 0;
 	cursor: pointer;
-}
-
-.sections-scroll .checkbox-row input[type='checkbox']:focus-visible {
-	outline: none;
 }
 
 .sections-scroll .checkbox-row label {
 	font-size: 0.8125rem;
 	font-weight: 500;
 	line-height: 1.2;
-	cursor: pointer;
 }
 
-/* The whole chip is the label's click target. */
-.sections-scroll .checkbox-row label::after {
-	content: '';
-	position: absolute;
-	inset: 0;
+.section-mark::before,
+.section-mark svg {
+	transition:
+		opacity var(--dur-base) var(--ease),
+		scale var(--dur-base) var(--ease);
+}
+
+:checked + .section-mark::before {
+	scale: 1;
 	border-radius: inherit;
+}
+
+.section-mark svg:last-child,
+:checked + .section-mark svg:not(:last-child) {
+	opacity: 0;
+	scale: 0.6;
+}
+
+:checked + .section-mark svg:last-child {
+	opacity: 1;
+	scale: 1;
 }
 
 .sections-fieldset:is(:has([aria-invalid='true']), .has-error-fallback) .checkbox-row {
@@ -311,6 +358,23 @@ html[data-standalone='true'] body {
 	line-height: 1.4;
 	cursor: pointer;
 	overflow-wrap: anywhere;
+}
+
+/* The label beside its control: the popup stays under the 600px that browsers allow. */
+.type-row {
+	flex-flow: row wrap;
+	align-items: center;
+	gap: 6px 12px;
+}
+
+.type-row select {
+	flex: 1 1 0;
+	inline-size: auto;
+	min-inline-size: 0;
+}
+
+.type-row .field-error {
+	flex-basis: 100%;
 }
 
 .silent-row {
@@ -342,6 +406,7 @@ html[data-standalone='true'] body {
 .popup-actions {
 	position: sticky;
 	inset-block-end: 0;
+	z-index: 2;
 	margin: 0 -14px;
 	padding: 12px 14px 14px;
 	border-block-start: 1px solid var(--hairline);
@@ -359,26 +424,21 @@ html[data-standalone='true'] body {
 	display: grid;
 	justify-items: center;
 	gap: var(--space-2);
-	padding: 28px 20px 20px;
+	padding: 14px 14px 20px;
 	text-align: center;
 }
 
-.success-icon {
-	display: grid;
-	place-items: center;
-	inline-size: 40px;
-	block-size: 40px;
-	margin-block-end: 4px;
-	border: 1px solid var(--color-ok-border);
-	border-radius: 50%;
-	background: var(--color-ok-soft);
-	color: var(--color-ok-text);
+.success-cover {
+	--plate: 56px;
+
+	inline-size: 100%;
+	block-size: 112px;
+	margin-block-end: var(--space-2);
+	border-radius: 14px;
 }
 
-.success-icon .icon {
-	inline-size: 20px;
-	block-size: 20px;
-	stroke-width: 2.25;
+.success-cover .plate {
+	color: var(--color-ok-text);
 }
 
 .success-panel h2 {
@@ -403,15 +463,37 @@ html[data-standalone='true'] body {
 	margin-block-start: var(--space-3);
 }
 
+/* Entrances play once and rise from where they land; the check settles on its tile. */
 @media (prefers-reduced-motion: no-preference) {
-	.success-icon {
-		animation: pop 260ms var(--ease) both;
+	.page-card,
+	.setup-wall .cini {
+		animation: rise var(--dur-pane) var(--ease) backwards;
 	}
 
-	@keyframes pop {
+	.setup-wall .cini {
+		animation-delay: calc((sibling-index() - 1) * 40ms);
+	}
+
+	.page-cover .plate,
+	.success-cover .plate {
+		animation: settle 420ms var(--ease-settle) backwards;
+	}
+
+	.sections-scroll .checkbox-row:active {
+		scale: 0.97;
+	}
+
+	@keyframes rise {
 		from {
 			opacity: 0;
-			scale: 0.8;
+			translate: 0 8px;
+		}
+	}
+
+	@keyframes settle {
+		from {
+			opacity: 0;
+			scale: 0.7;
 		}
 	}
 }
@@ -419,14 +501,20 @@ html[data-standalone='true'] body {
 @media (forced-colors: active) {
 	.popup-header,
 	.popup-actions,
-	.title-preview,
 	.silent-row,
-	.sections-scroll .checkbox-row,
-	.success-icon {
+	.sections-scroll .checkbox-row {
 		border-color: CanvasText;
 	}
 
 	.sections-scroll .checkbox-row:has(input:checked) {
-		border-width: 2px;
+		border-color: Highlight;
+	}
+
+	:checked + .section-mark {
+		color: HighlightText;
+	}
+
+	:checked + .section-mark::before {
+		background: Highlight;
 	}
 }

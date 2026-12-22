@@ -1,7 +1,8 @@
 /**
- * Writes src/lib/sections/icons.svg, the sprite behind SectionMark, from the installed Lucide icons.
- * A sprite keeps the icon set out of the page's JavaScript. Run it after changing the list in
- * src/lib/sections/icons.ts: node scripts/build-section-icons.mjs
+ * Writes src/lib/sections/icons.svg, the sprite behind SectionMark, from the installed Lucide icons,
+ * and the same file for the browser extensions, which are packaged on their own. A sprite keeps the
+ * icon set out of the page's JavaScript. Run it after changing the list in src/lib/sections/icons.ts
+ * (and SECTION_ICONS in extensions/src/lib/cini.ts): node scripts/build-section-icons.mjs
  */
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -28,8 +29,8 @@ const symbols = await Promise.all(
 	})
 );
 
-await writeFile(
-	new URL('src/lib/sections/icons.svg', root),
-	`<!-- Lucide icons (ISC, https://lucide.dev/license); built by scripts/build-section-icons.mjs -->\n<svg xmlns="http://www.w3.org/2000/svg">\n${symbols.join('\n')}\n</svg>\n`
-);
+const sprite = `<!-- Lucide icons (ISC, https://lucide.dev/license); built by scripts/build-section-icons.mjs -->\n<svg xmlns="http://www.w3.org/2000/svg">\n${symbols.join('\n')}\n</svg>\n`;
+for (const target of ['src/lib/sections/icons.svg', 'extensions/public/section-icons.svg']) {
+	await writeFile(new URL(target, root), sprite);
+}
 console.log(`section icons: ${names.length}`);

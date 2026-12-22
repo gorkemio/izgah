@@ -21,11 +21,27 @@
 				</div>
 			</header>
 
-			<div id="options-status-card" class="banner banner-info status-card">
-				<h2 class="status-title" data-i18n="connectionStatus">Connection status</h2>
-				<p id="options-status-text" class="banner-message"></p>
-				<p id="options-user-summary" class="status-meta" hidden></p>
-			</div>
+			<!-- Who is connected, on a mat in their own colour, as in the app's settings (izgah-ui-v6.md §8). -->
+			<section
+				id="options-status-card"
+				class="connection tint-surface"
+				aria-labelledby="options-status-title"
+				data-state="info"
+			>
+				<span
+					id="options-avatar"
+					class="connection-mark cini"
+					data-motif="petal"
+					aria-hidden="true"
+				></span>
+				<div class="connection-text">
+					<h2 id="options-status-title" class="connection-title" data-i18n="connectionStatus">
+						Connection status
+					</h2>
+					<p id="options-user-summary" class="connection-user" hidden></p>
+					<p id="options-status-text" class="connection-status"></p>
+				</div>
+			</section>
 
 			<div id="options-cors-note" class="banner banner-info cors-note" hidden>
 				<p id="options-cors-note-text" class="banner-message" data-i18n="corsNote">
@@ -36,12 +52,14 @@
 
 			<form id="options-form" class="options-card" novalidate>
 				<div class="form-field">
-					<label for="server-origin" class="form-label" data-i18n="serverOrigin"
-						>Your Izgah server address</label
-					>
-					<p id="server-origin-hint" class="field-hint" data-i18n="serverOriginHint">
-						The address your team uses for Izgah, e.g. https://links.example.com.
-					</p>
+					<div class="field-info">
+						<label for="server-origin" class="form-label" data-i18n="serverOrigin"
+							>Your Izgah server address</label
+						>
+						<p id="server-origin-hint" class="field-hint" data-i18n="serverOriginHint">
+							The address your team uses for Izgah, e.g. https://links.example.com.
+						</p>
+					</div>
 					<input
 						id="server-origin"
 						name="serverOrigin"
@@ -60,20 +78,22 @@
 				</div>
 
 				<div class="form-field">
-					<label for="api-key" class="form-label" data-i18n="apiKey">Personal API key</label>
-					<p class="field-hint">
-						<span id="api-key-hint" data-i18n="apiKeyHint">
-							Enter the personal API key (starting with izk_) you created in the web app.
-						</span>
-						<a
-							id="api-keys-link"
-							href="https://links.example.com/settings/api-keys"
-							target="_blank"
-							rel="noopener noreferrer"
-							data-i18n="openApiKeys"
-							>Open /settings/api-keys</a
-						>
-					</p>
+					<div class="field-info">
+						<label for="api-key" class="form-label" data-i18n="apiKey">Personal API key</label>
+						<p class="field-hint">
+							<span id="api-key-hint" data-i18n="apiKeyHint">
+								Enter the personal API key (starting with izk_) you created in the web app.
+							</span>
+							<a
+								id="api-keys-link"
+								href="https://links.example.com/settings/api-keys"
+								target="_blank"
+								rel="noopener noreferrer"
+								data-i18n="openApiKeys"
+								>Open /settings/api-keys</a
+							>
+						</p>
+					</div>
 					<div class="secret-input-row">
 						<input
 							id="api-key"

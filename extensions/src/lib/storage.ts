@@ -221,6 +221,7 @@ export async function consumePendingShareContext(
 		url: raw.url,
 		title: raw.title,
 		source: raw.source,
+		...(typeof raw.iconUrl === 'string' ? { iconUrl: raw.iconUrl } : {}),
 		createdAt: raw.createdAt
 	};
 }
