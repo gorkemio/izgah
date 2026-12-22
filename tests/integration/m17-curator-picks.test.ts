@@ -22,7 +22,7 @@ import {
 	removeCuratorPick,
 	setCuratorPick
 } from '../../src/lib/server/picks/service';
-import { MAX_CURATOR_NOTE_LENGTH } from '../../src/lib/types/picks';
+import { MAX_CURATOR_NOTE_LENGTH, PICK_STRIP_SIZE } from '../../src/lib/types/picks';
 import { _loadFeedPage, load as loadHome } from '../../src/routes/(app)/+page.server';
 import { actions as pickActions } from '../../src/routes/(app)/picks/+page.server';
 import { actions as resourceActions } from '../../src/routes/(app)/resources/[id]/+page.server';
@@ -491,10 +491,10 @@ describe('Curator picks (docs/designs/izgah-curator-picks.md)', () => {
 		});
 	});
 
-	describe('main feed strip', () => {
-		it('loads the newest picks and the total only on the first unfiltered page', async () => {
+	describe('home page deck', () => {
+		it('loads the newest picks and the total, except on older feed pages', async () => {
 			const admin = await seedUser('Elif', 'admin');
-			for (let index = 0; index < 4; index += 1) {
+			for (let index = 0; index <= PICK_STRIP_SIZE; index += 1) {
 				const { resourceId } = await seedResource({ authorId: admin.id, slug: `serit-${index}` });
 				await setCuratorPick({ actor: admin, resourceId });
 				await backdatePick(resourceId, 10 - index);
@@ -507,20 +507,26 @@ describe('Curator picks (docs/designs/izgah-curator-picks.md)', () => {
 					locals: { user: { id: admin.id, role: 'admin' } }
 				}) as never;
 
-			const home = (await loadHome(event('http://localhost/'))) as {
-				picks: { items: Array<{ resource: { title: string } }>; total: number } | null;
+			type Home = {
+				board: {
+					picks: { items: Array<{ resource: { title: string } }>; total: number };
+				} | null;
 			};
-			expect(home.picks?.total).toBe(4);
-			expect(home.picks?.items.map((pick) => pick.resource.title)).toEqual([
+			const home = (await loadHome(event('http://localhost/'))) as Home;
+			expect(home.board?.picks.total).toBe(PICK_STRIP_SIZE + 1);
+			expect(home.board?.picks.items.map((pick) => pick.resource.title)).toEqual([
+				'Başlık serit-5',
+				'Başlık serit-4',
 				'Başlık serit-3',
 				'Başlık serit-2',
 				'Başlık serit-1'
 			]);
 
-			const filtered = (await loadHome(event('http://localhost/?type=video'))) as {
-				picks: unknown;
-			};
-			expect(filtered.picks).toBeNull();
+			// A type filter keeps the board above it in place; an older page is only the feed.
+			const filtered = (await loadHome(event('http://localhost/?type=video'))) as Home;
+			expect(filtered.board?.picks.items).toHaveLength(PICK_STRIP_SIZE);
+			const older = (await loadHome(event('http://localhost/?cursor=x'))) as Home;
+			expect(older.board).toBeNull();
 		});
 	});
 });

@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { todayKey } from '../../src/lib/format/date';
 import { appTimeZone } from '../../src/lib/instance';
 import {
 	checkQuickSearchRateLimit,
@@ -12,7 +13,9 @@ import {
 	canonicalResources,
 	linkShareSections,
 	linkShares,
+	mediaAssets,
 	resourceComments,
+	resourceLikes,
 	searchLogs,
 	sections,
 	users
@@ -248,13 +251,20 @@ describe('UI v3 integration — GET /api/internal/search/quick & getFeedRailSumm
 	});
 
 	describe('getFeedRailSummary()', () => {
-		it('returns zeros and empty lists on an empty database', async () => {
-			expect(await getFeedRailSummary(testDb)).toEqual({
+		it('returns zeros, seven empty days and empty lists on an empty database', async () => {
+			const summary = await getFeedRailSummary(testDb);
+			expect(summary).toEqual({
 				todayShares: 0,
 				todayComments: 0,
-				popularResources: [],
-				activeMembers: []
+				todaySharers: [],
+				week: summary.week.map(({ key }) => ({ key, count: 0, links: [] })),
+				popular: [],
+				activeMembers: [],
+				sections: []
 			});
+			expect(summary.week).toHaveLength(7);
+			expect(summary.week.at(-1)?.key).toBe(todayKey());
+			expect(new Set(summary.week.map(({ key }) => key)).size).toBe(7);
 		});
 
 		it('computes today counts using APP_TIME_ZONE midnight and filters deleted/silent records', async () => {
@@ -326,9 +336,81 @@ describe('UI v3 integration — GET /api/internal/search/quick & getFeedRailSumm
 			const summary = await getFeedRailSummary(testDb);
 			expect(summary.todayShares).toBe(1);
 			expect(summary.todayComments).toBe(1);
+			expect(summary.todaySharers).toEqual([
+				{ id: author.id, name: 'Zaman Üyesi', avatarAssetKey: null, shareCount: 1 }
+			]);
+			// The share one minute before midnight belongs to yesterday's column.
+			expect(summary.week.map((day) => day.count)).toEqual([0, 0, 0, 0, 0, 1, 1]);
+			expect(summary.week.at(-1)?.links.map((link) => link.id)).toEqual([visibleToday.shareId]);
 		});
 
-		it('ranks 7-day top commented resources (limit 3) and excludes deleted, silent-only, and >7d comments', async () => {
+		it('gives every link of the week its own colour and counts announced links by section', async () => {
+			const author = await seedUser({ name: 'Renk', email: 'renk@izgah.test' });
+			const [tasarim, arsiv] = await testDb
+				.insert(sections)
+				.values([
+					{ slug: 'tasarim', name: 'Tasarım', tone: 7, icon: 'palette', createdById: author.id },
+					{ slug: 'arsiv', name: 'Arşiv', createdById: author.id }
+				])
+				.returning({ id: sections.id });
+			const covered = await seedResourceAndShare({
+				authorId: author.id,
+				slug: 'kapakli',
+				title: 'Kapaklı',
+				sectionId: tasarim.id
+			});
+			const plain = await seedResourceAndShare({
+				authorId: author.id,
+				slug: 'kapaksiz',
+				title: 'Kapaksız',
+				sectionId: tasarim.id
+			});
+			await seedResourceAndShare({
+				authorId: author.id,
+				slug: 'sessiz',
+				title: 'Sessiz',
+				isFeedVisible: false,
+				sectionId: arsiv.id
+			});
+			await testDb.insert(mediaAssets).values({
+				assetKey: 'a'.repeat(64),
+				byteSize: 1000,
+				width: 1200,
+				height: 630,
+				refCount: 1,
+				placeholder: '#336699',
+				accentHue: 250,
+				accentChroma: 90
+			});
+			await testDb
+				.update(canonicalResources)
+				.set({ thumbnailAssetKey: 'a'.repeat(64) })
+				.where(eq(canonicalResources.id, covered.resourceId));
+
+			const summary = await getFeedRailSummary(testDb);
+			const tints = new Map(
+				summary.week.flatMap((day) => day.links.map((link) => [link.id, link.tint]))
+			);
+			expect(tints).toEqual(
+				new Map([
+					[covered.shareId, 'oklch(0.6 0.09 250)'],
+					// No icon: the domain picks one of the avatar tones.
+					[plain.shareId, expect.stringMatching(/^var\(--avatar-[1-8]\)$/)]
+				])
+			);
+			expect(summary.sections).toEqual([
+				{
+					id: tasarim.id,
+					slug: 'tasarim',
+					name: 'Tasarım',
+					tone: 7,
+					icon: 'palette',
+					shareCount: 2
+				}
+			]);
+		});
+
+		it('ranks links by the comments and likes of the week and excludes deleted, silent-only and older ones', async () => {
 			const author = await seedUser({ name: 'Yorumcu', email: 'yorumcu@izgah.test' });
 			const [sec] = await testDb
 				.insert(sections)
@@ -421,7 +503,7 @@ describe('UI v3 integration — GET /api/internal/search/quick & getFeedRailSumm
 					createdAt: recentTime
 				}
 			]);
-			// 1 recent comment on rFourth (excluded by LIMIT 3)
+			// 1 recent comment on rFourth; its 50 likes are older, so they only break ties
 			await testDb.insert(resourceComments).values({
 				resourceId: rFourth.resourceId,
 				authorId: author.id,
@@ -452,17 +534,42 @@ describe('UI v3 integration — GET /api/internal/search/quick & getFeedRailSumm
 				]);
 			}
 
-			const summary = await getFeedRailSummary(testDb);
-			expect(summary.popularResources).toHaveLength(3);
-			expect(
-				summary.popularResources.map((r) => ({
-					id: r.id,
-					recentCommentCount: r.recentCommentCount
+			const ranking = async () =>
+				(await getFeedRailSummary(testDb)).popular.map((entry) => [
+					entry.resource.title,
+					entry.weekComments,
+					entry.weekLikes
+				]);
+			expect(await ranking()).toEqual([
+				['En Çok Konuşulan', 3, 0],
+				['Eşit Yorum Çok Beğeni', 2, 0],
+				['Eşit Yorum Az Beğeni', 2, 0],
+				['Dördüncü Kaynak', 1, 0]
+			]);
+
+			// Likes of the week count as much as comments; older ones do not.
+			const readers = await Promise.all(
+				['Ada', 'Bora', 'Can'].map((name, index) =>
+					seedUser({ name, email: `okur-${index}@izgah.test` })
+				)
+			);
+			await testDb.insert(resourceLikes).values([
+				...readers.map(({ id }) => ({
+					resourceId: rFourth.resourceId,
+					userId: id,
+					createdAt: recentTime
+				})),
+				...readers.map(({ id }) => ({
+					resourceId: rTieLowLikes.resourceId,
+					userId: id,
+					createdAt: oldTime
 				}))
-			).toEqual([
-				{ id: rTop.resourceId, recentCommentCount: 3 },
-				{ id: rTieHighLikes.resourceId, recentCommentCount: 2 },
-				{ id: rTieLowLikes.resourceId, recentCommentCount: 2 }
+			]);
+			expect(await ranking()).toEqual([
+				['Dördüncü Kaynak', 1, 3],
+				['En Çok Konuşulan', 3, 0],
+				['Eşit Yorum Çok Beğeni', 2, 0],
+				['Eşit Yorum Az Beğeni', 2, 0]
 			]);
 		});
 

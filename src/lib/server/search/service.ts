@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/client.ts';
 import {
 	canonicalResources,
@@ -28,6 +28,7 @@ import {
 	thumbnailJoinOn,
 	toFeedResource
 } from '#lib/server/feed/select.ts';
+import { listSectionsByShare } from '#lib/server/sections/service.ts';
 import type { FeedShareAttribution, FeedShareItem } from '#lib/types/feed.ts';
 
 export const DEFAULT_SEARCH_LIMIT = 25;
@@ -384,27 +385,7 @@ export async function searchResources(input: {
 		.filter((row): row is (typeof candidateShares)[number] => Boolean(row));
 
 	const chosenShareIds = chosenShares.map((row) => row.shareId);
-	const sectionsByShareId = new Map<string, Array<{ id: string; slug: string; name: string }>>();
-
-	if (chosenShareIds.length > 0) {
-		const sectionRows = await db
-			.select({
-				shareId: linkShareSections.shareId,
-				id: sections.id,
-				slug: sections.slug,
-				name: sections.name
-			})
-			.from(linkShareSections)
-			.innerJoin(sections, eq(linkShareSections.sectionId, sections.id))
-			.where(inArray(linkShareSections.shareId, chosenShareIds))
-			.orderBy(asc(sections.sortOrder), asc(sections.name));
-
-		for (const row of sectionRows) {
-			const list = sectionsByShareId.get(row.shareId) ?? [];
-			list.push({ id: row.id, slug: row.slug, name: row.name });
-			sectionsByShareId.set(row.shareId, list);
-		}
-	}
+	const sectionsByShareId = await listSectionsByShare(chosenShareIds);
 
 	const [likedSet, shareRefMap, pickedSet] = await Promise.all([
 		getViewerLikedResourceIds(input.userId, orderedResourceIds),

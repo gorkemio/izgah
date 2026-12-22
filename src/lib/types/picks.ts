@@ -3,8 +3,8 @@ import type { FeedResource } from '#lib/types/feed.ts';
 
 export const MAX_CURATOR_NOTE_LENGTH = 280;
 
-/** Newest picks shown in the strip above the main feed. */
-export const PICK_STRIP_SIZE = 3;
+/** Newest picks shown in the deck on the home page. */
+export const PICK_STRIP_SIZE = 5;
 
 export interface CuratorPickSummary {
 	id: string;

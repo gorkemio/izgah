@@ -1,6 +1,7 @@
 import { asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Database } from '#lib/server/db/client.ts';
 import { linkShareSections, linkShares, sections } from '#lib/server/db/schema.ts';
+import type { SectionRef } from '#lib/types/feed.ts';
 
 export interface SectionListItem {
 	id: string;
@@ -32,6 +33,34 @@ export async function listSections(
 		})
 		.from(sections)
 		.orderBy(asc(sections.sortOrder), asc(sections.name));
+}
+
+/** The sections of each share, in the order of the section list. Shares without one are absent. */
+export async function listSectionsByShare(
+	shareIds: string[],
+	executor: Pick<Database, 'select'> = db
+): Promise<Map<string, SectionRef[]>> {
+	const byShare = new Map<string, SectionRef[]>();
+	if (shareIds.length === 0) return byShare;
+	const rows = await executor
+		.select({
+			shareId: linkShareSections.shareId,
+			id: sections.id,
+			slug: sections.slug,
+			name: sections.name,
+			tone: sections.tone,
+			icon: sections.icon
+		})
+		.from(linkShareSections)
+		.innerJoin(sections, eq(linkShareSections.sectionId, sections.id))
+		.where(inArray(linkShareSections.shareId, shareIds))
+		.orderBy(asc(sections.sortOrder), asc(sections.name));
+	for (const { shareId, ...section } of rows) {
+		const list = byShare.get(shareId);
+		if (list) list.push(section);
+		else byShare.set(shareId, [section]);
+	}
+	return byShare;
 }
 
 /**

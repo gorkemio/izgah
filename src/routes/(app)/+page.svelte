@@ -41,8 +41,8 @@
 		paginationLabel={t('feed.pagination')}
 	>
 		{#snippet lead()}
-			{#if data.picks}
-				<PicksStrip picks={data.picks} isAdmin={data.user.role === 'admin'} />
+			{#if data.board}
+				<PicksStrip picks={data.board.picks} isAdmin={data.user.role === 'admin'} />
 			{/if}
 		{/snippet}
 	</FeedView>

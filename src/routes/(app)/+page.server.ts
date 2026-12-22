@@ -1,5 +1,5 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/client.ts';
 import {
 	decodeTimeIdCursor,
@@ -9,15 +9,14 @@ import {
 	type TimeIdCursor
 } from '#lib/server/db/cursor.ts';
 import { feedScopeConditions } from '#lib/server/feed/query.ts';
+import { getFeedRailSummary } from '#lib/server/feed/rail-summary.ts';
 import { todayKey } from '#lib/format/date.ts';
 import {
 	canonicalResources,
 	contentTypeEnum,
 	linkShares,
-	linkShareSections,
 	mediaAssets,
 	siteIcons,
-	sections,
 	users,
 	type ContentType
 } from '#lib/server/db/schema.ts';
@@ -64,6 +63,7 @@ import {
 	getPickedResourceIds,
 	listCuratorPicks
 } from '#lib/server/picks/service.ts';
+import { listSectionsByShare } from '#lib/server/sections/service.ts';
 import { PICK_STRIP_SIZE, type CuratorPickStrip } from '#lib/types/picks.ts';
 
 const FEED_PAGE_SIZE = 25;
@@ -178,27 +178,7 @@ export async function _loadFeedPage(options: {
 			: null;
 
 	const shareIds = pageRows.map((row) => row.shareId);
-	const sectionsByShareId = new Map<string, Array<{ id: string; slug: string; name: string }>>();
-
-	if (shareIds.length > 0) {
-		const sectionRows = await db
-			.select({
-				shareId: linkShareSections.shareId,
-				id: sections.id,
-				slug: sections.slug,
-				name: sections.name
-			})
-			.from(linkShareSections)
-			.innerJoin(sections, eq(linkShareSections.sectionId, sections.id))
-			.where(inArray(linkShareSections.shareId, shareIds))
-			.orderBy(asc(sections.sortOrder), asc(sections.name));
-
-		for (const row of sectionRows) {
-			const existing = sectionsByShareId.get(row.shareId) ?? [];
-			existing.push({ id: row.id, slug: row.slug, name: row.name });
-			sectionsByShareId.set(row.shareId, existing);
-		}
-	}
+	const sectionsByShareId = await listSectionsByShare(shareIds);
 
 	const uniqueResourceIds = Array.from(new Set(pageRows.map((row) => row.resourceId)));
 	const [likedResourceIds, shareRefMap, pickedResourceIds, suggestionsByShareId] =
@@ -667,14 +647,7 @@ async function resolveSuggestion(
 	return { success: true, formType, shareId };
 }
 
-/**
- * The picks strip above the main feed: only on its first, unfiltered page (izgah-curator-picks.md
- * §2.4). Section pages share the feed loader but never show the strip.
- */
-async function loadPickStrip(url: URL): Promise<CuratorPickStrip | null> {
-	if (url.searchParams.has('cursor') || url.searchParams.has('type')) {
-		return null;
-	}
+async function loadPickStrip(): Promise<CuratorPickStrip> {
 	const [page, total] = await Promise.all([
 		listCuratorPicks({ limit: PICK_STRIP_SIZE }),
 		countCuratorPicks()
@@ -682,18 +655,24 @@ async function loadPickStrip(url: URL): Promise<CuratorPickStrip | null> {
 	return { items: page.items, total };
 }
 
+/**
+ * The home page: the feed and, on its first page, the board beside it (izgah-ui-v6.md §18.2). A type
+ * filter keeps the board, so the filter bar below it stays under the pointer.
+ */
 export const load: PageServerLoad = async ({ depends, locals, url }) => {
 	depends('app:picks');
-	const [feed, picks] = await Promise.all([
+	const isOlderPage = url.searchParams.has('cursor');
+	const [feed, picks, summary] = await Promise.all([
 		_loadFeedPage({
 			depends,
 			url,
 			viewerUserId: locals.user?.id,
 			viewerRole: locals.user?.role
 		}),
-		loadPickStrip(url)
+		isOlderPage ? null : loadPickStrip(),
+		isOlderPage ? null : getFeedRailSummary()
 	]);
-	return { ...feed, picks };
+	return { ...feed, board: picks && summary ? { picks, summary } : null };
 };
 
 export const actions: Actions = _feedShareActions;
