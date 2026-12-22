@@ -31,6 +31,9 @@
 	let panelEl = $state<HTMLDivElement | null>(null);
 	let detachOpenListeners: (() => void) | null = null;
 
+	/** How far the trigger may scroll away before its panel closes, in pixels. */
+	const SCROLL_SLACK = 24;
+
 	function closePopover(): void {
 		if (panelEl && typeof panelEl.hidePopover === 'function') {
 			try {
@@ -96,11 +99,19 @@
 			return;
 		}
 		const currentPanel = panelEl;
+		const openedAt = triggerEl?.getBoundingClientRect().top ?? 0;
+		// Only real movement closes the panel: the event of a scroll that ended just before the click
+		// arrives after it opened, and a trackpad may still drift by a few pixels.
 		const handleScroll = (event: Event) => {
 			if (event.target instanceof Node && currentPanel.contains(event.target)) {
 				return;
 			}
-			closePopover();
+			const moved = Math.abs((triggerEl?.getBoundingClientRect().top ?? 0) - openedAt);
+			if (moved > SCROLL_SLACK) {
+				closePopover();
+			} else {
+				positionFallbackPanel();
+			}
 		};
 		const handleResize = () => {
 			positionFallbackPanel();
