@@ -44,10 +44,12 @@ export const actions: Actions = {
 		const name = readText(formData, 'name');
 		const slug = readText(formData, 'slug');
 		const description = readText(formData, 'description');
+		const tone = readText(formData, 'tone');
+		const icon = readText(formData, 'icon');
 
 		try {
 			const created = await createAdminSection(
-				{ name, slug, description },
+				{ name, slug, description, tone, icon },
 				admin.id,
 				locals.requestId
 			);
@@ -58,7 +60,7 @@ export const actions: Actions = {
 			};
 		} catch (err) {
 			return handleSectionError(err, 'create', {
-				values: { name, slug, description }
+				values: { name, slug, description, tone, icon }
 			});
 		}
 	},
@@ -70,11 +72,13 @@ export const actions: Actions = {
 		const name = readText(formData, 'name');
 		const slug = readText(formData, 'slug');
 		const description = readText(formData, 'description');
+		const tone = readText(formData, 'tone');
+		const icon = readText(formData, 'icon');
 
 		try {
 			const updated = await updateAdminSection(
 				sectionId,
-				{ name, slug, description },
+				{ name, slug, description, tone, icon },
 				admin.id,
 				locals.requestId
 			);
@@ -86,7 +90,7 @@ export const actions: Actions = {
 		} catch (err) {
 			return handleSectionError(err, 'update', {
 				sectionId,
-				values: { name, slug, description }
+				values: { name, slug, description, tone, icon }
 			});
 		}
 	},
