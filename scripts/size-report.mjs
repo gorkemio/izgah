@@ -8,7 +8,8 @@
  * Feed route JavaScript = Kit's client entry, `app.js`, the route's nodes (root layout, layouts,
  * page) and everything they import statically, plus the larger message catalogue, because the
  * browser loads exactly one at start-up (`loadActiveCatalog`). Dynamic imports that load later
- * (dialogs opened on demand, other routes) are not counted.
+ * (dialogs opened on demand, other routes) are not counted, except the motion springs, which load
+ * once the feed is idle and have their own budget (izgah-ui-v6.md §18.5).
  *
  * Usage: node scripts/size-report.mjs [--route "/(app)"]
  */
@@ -18,7 +19,8 @@ import { gzipSync } from 'node:zlib';
 
 const CLIENT_DIR = '.svelte-kit/output/client';
 const MANIFEST = path.join(CLIENT_DIR, '.vite/manifest.json');
-const BUDGET_KB = { feedJs: 177.2, css: 60 };
+const BUDGET_KB = { feedJs: 177.2, motion: 14, css: 60 };
+const MOTION_MODULE = 'src/lib/motion/springs.ts';
 
 const routeFlag = process.argv.indexOf('--route');
 const routeId = routeFlag === -1 ? '/(app)' : process.argv[routeFlag + 1];
@@ -74,16 +76,25 @@ for (const key of roots) {
 	}
 }
 
-const seen = new Set();
-const stack = [...roots];
-while (stack.length > 0) {
-	const key = stack.pop();
-	if (seen.has(key)) continue;
-	seen.add(key);
-	stack.push(...(manifest[key].imports ?? []));
+/** The files behind `keys` and everything they import statically. */
+function staticFiles(keys) {
+	const seen = new Set();
+	const stack = [...keys];
+	while (stack.length > 0) {
+		const key = stack.pop();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		stack.push(...(manifest[key].imports ?? []));
+	}
+	return [...new Set([...seen].map((key) => manifest[key].file))];
 }
-const routeFiles = [...new Set([...seen].map((key) => manifest[key].file))];
-const routeBytes = routeFiles.reduce((sum, file) => sum + gzipBytes(file), 0);
+const sumBytes = (files) => files.reduce((sum, file) => sum + gzipBytes(file), 0);
+
+const routeFiles = staticFiles(roots);
+const routeBytes = sumBytes(routeFiles);
+const motionFiles = manifest[MOTION_MODULE]
+	? staticFiles([MOTION_MODULE]).filter((file) => !routeFiles.includes(file))
+	: [];
 
 const catalogFiles = Object.values(manifest)
 	.filter((entry) => /src\/lib\/i18n\/messages\/[a-z]+\.ts$/.test(entry.src ?? ''))
@@ -96,7 +107,7 @@ const assetsDir = path.join(CLIENT_DIR, '_app/immutable/assets');
 const cssFiles = readdirSync(assetsDir)
 	.filter((name) => name.endsWith('.css'))
 	.map((name) => `_app/immutable/assets/${name}`);
-const cssBytes = cssFiles.reduce((sum, file) => sum + gzipBytes(file), 0);
+const cssBytes = sumBytes(cssFiles);
 
 console.log(
 	`Route ${routeId}: nodes ${nodeKeys.map((key) => path.basename(key, '.js')).join(', ')}`
@@ -114,6 +125,7 @@ for (const file of [...routeFiles].sort((a, b) => gzipBytes(b) - gzipBytes(a)).s
 
 const rows = [
 	['Feed route JavaScript', feedJsBytes, BUDGET_KB.feedJs],
+	['Motion springs (idle)', sumBytes(motionFiles), BUDGET_KB.motion],
 	[`Total CSS (${cssFiles.length} files)`, cssBytes, BUDGET_KB.css]
 ];
 let failed = false;
