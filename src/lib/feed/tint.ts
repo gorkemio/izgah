@@ -8,20 +8,23 @@ export type TintSource = Pick<FeedResource, 'domain'> & {
 	owner: Pick<NonNullable<FeedResource['owner']>, 'accent'> | null;
 };
 
+/** No colour of its own. `initial` also keeps an element from inheriting the tint around it. */
+export const NEUTRAL_TINT = 'initial';
+
 /** Hue and chroma only: every use sets its own lightness with `oklch(from var(--tint) …)`. */
-function colour(accent: ContentAccent | null): string | null {
-	return accent ? `oklch(0.6 ${accent.c} ${accent.h})` : null;
+function colour(accent: ContentAccent | null): string {
+	return accent ? `oklch(0.6 ${accent.c} ${accent.h})` : NEUTRAL_TINT;
 }
 
 /**
- * The colour a link is shown in, as a value for the `--tint` custom property; null is neutral
+ * The colour a link is shown in, as a value for the `--tint` custom property
  * (docs/designs/izgah-ui-v6.md §1, §18.3).
  *
  * It is the colour of what the reader sees: the picture, then the site it stands for. A repository
  * wears its owner's colour. A site without an icon takes a tone from its domain, as members do from
  * their id.
  */
-export function linkTint({ domain, media, site, owner }: TintSource): string | null {
+export function linkTint({ domain, media, site, owner }: TintSource): string {
 	switch (media.kind) {
 		case 'repo':
 			return colour(owner?.accent ?? null);
