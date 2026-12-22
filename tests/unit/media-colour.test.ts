@@ -115,6 +115,28 @@ describe('content colour (izgah-ui-v6.md §1)', () => {
 		}
 	});
 
+	it('takes the accent from the picture, not from the slightly tinted page around it', async () => {
+		const page = (background: { r: number; g: number; b: number }, side: number) =>
+			sharp({ create: { width: 200, height: 100, channels: 3, background } })
+				.composite([
+					{
+						input: {
+							create: { width: side, height: side, channels: 3, background: '#e2571e' }
+						},
+						left: 20,
+						top: 20
+					}
+				])
+				.png()
+				.toBuffer();
+		const orange = await extractImageColours(await page({ r: 246, g: 249, b: 255 }, 40));
+		expect(orange.accent?.hue).toBeGreaterThan(30);
+		expect(orange.accent?.hue).toBeLessThan(60);
+		// A speck of colour does not tint the whole card.
+		const speck = await extractImageColours(await page({ r: 12, g: 12, b: 20 }, 8));
+		expect(speck.accent).toBeNull();
+	});
+
 	it('extracts a placeholder and accent from a coloured image and none from a grey one', async () => {
 		const red = await sharp({
 			create: { width: 64, height: 32, channels: 3, background: { r: 200, g: 40, b: 40 } }

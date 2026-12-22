@@ -34,6 +34,13 @@ export const ACCENT_LIGHTNESS = [0.5, 0.8] as const;
 
 const SENTINEL = 0x00000000;
 const SAMPLE_SIZE = 64;
+/**
+ * Only visibly coloured pixels vote for the accent. Without this a slightly blue white page would
+ * outvote the picture on it, and dark noise a black one.
+ */
+const COLOURED = { minChroma: 0.04, minLightness: 0.18 } as const;
+/** An image with a smaller share of coloured pixels is neutral. */
+const MIN_COLOURED_SHARE = 0.015;
 
 function toLinear(channel: number): number {
 	const c = channel / 255;
@@ -141,7 +148,18 @@ export async function extractImageColours(input: Buffer): Promise<ImageColours> 
 	}
 
 	const placeholder = `#${hex(sumR / opaque)}${hex(sumG / opaque)}${hex(sumB / opaque)}`;
-	const [best] = Score.score(QuantizerCelebi.quantize(pixels, 128), {
+	const coloured = new Map<number, number>();
+	let colouredPixels = 0;
+	for (const [argb, count] of QuantizerCelebi.quantize(pixels, 128)) {
+		const { l, c } = oklchFromRgb((argb >> 16) & 0xff, (argb >> 8) & 0xff, argb & 0xff);
+		if (c < COLOURED.minChroma || l < COLOURED.minLightness) continue;
+		coloured.set(argb, count);
+		colouredPixels += count;
+	}
+	if (colouredPixels / opaque < MIN_COLOURED_SHARE) {
+		return { placeholder, accent: null };
+	}
+	const [best] = Score.score(coloured, {
 		desired: 1,
 		fallbackColorARGB: SENTINEL,
 		filter: true

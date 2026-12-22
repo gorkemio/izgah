@@ -22,10 +22,9 @@ import {
 	type AdapterOptions,
 	type UnfurlMetadata
 } from '#lib/server/unfurl/adapters/index.ts';
+import { refreshLinkIcons } from '#lib/server/unfurl/link-icons.ts';
 import { storePreviewImage } from '#lib/server/unfurl/preview-image.ts';
 import { SafeFetchError } from '#lib/server/unfurl/safe-fetch.ts';
-import { refreshRepoOwnerIcon, refreshSiteIcon } from '#lib/server/media/site-icons.ts';
-import { fetchHtmlMetadata } from '#lib/server/unfurl/adapters/html-meta.ts';
 
 export const UNFURL_LEASE_DURATION_MS = 90_000;
 export const UNFURL_POLL_INTERVAL_MS = 15_000;
@@ -509,12 +508,8 @@ async function unlinkIfUnreferencedMediaAsset(
 	}
 }
 
-/**
- * Refreshes the site icon of the job's domain (docs/designs/izgah-ui-v5.md §10.1) and, for a GitHub
- * repository, its owner's avatar. Best effort: neither throws, and both skip what was fetched in the
- * last 30 days.
- */
-async function refreshResourceSiteIcon(
+/** Refreshes the icons of the job's link; best effort. */
+async function refreshResourceIcons(
 	job: ClaimedUnfurlJob,
 	candidates: string[] | undefined,
 	options: { adapterOptions?: AdapterOptions; mediaOptions?: MediaDiskCheckOptions }
@@ -527,27 +522,9 @@ async function refreshResourceSiteIcon(
 		.from(canonicalResources)
 		.where(eq(canonicalResources.id, job.resourceId))
 		.limit(1);
-	if (!resource?.domain) {
-		return;
+	if (resource?.domain) {
+		await refreshLinkIcons(resource, candidates, options);
 	}
-	const iconOptions = {
-		safeFetchOptions: options.adapterOptions?.safeFetchOptions,
-		mediaOptions: options.mediaOptions
-	};
-	const favicon = `https://${resource.domain}/favicon.ico`;
-	// API adapters (YouTube, GitHub, X) never read the page head, so ask the site's home page for its
-	// icons instead of settling for /favicon.ico (docs/designs/izgah-ui-v6.md §9). The finder runs at
-	// most once per domain per refresh period, through the same safe-fetch limits.
-	const finder = async (): Promise<string[]> => {
-		try {
-			const home = await fetchHtmlMetadata(`https://${resource.domain}/`, options.adapterOptions);
-			return [...new Set([...(home.metadata.iconCandidates ?? []), favicon])];
-		} catch {
-			return [favicon];
-		}
-	};
-	await refreshSiteIcon(resource.domain, candidates?.length ? candidates : finder, iconOptions);
-	await refreshRepoOwnerIcon(resource.canonicalUrl, iconOptions);
 }
 
 export async function executeClaimedJob(
@@ -604,7 +581,7 @@ export async function executeClaimedJob(
 			notifyEnrichmentWorker();
 			// A short-circuited unfurl (open circuit breaker, plain fallback) makes no network calls.
 			if (!adapterResult.shortCircuited) {
-				await refreshResourceSiteIcon(job, adapterResult.metadata.iconCandidates, options);
+				await refreshResourceIcons(job, adapterResult.metadata.iconCandidates, options);
 			}
 		}
 
